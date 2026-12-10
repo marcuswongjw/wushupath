@@ -30,8 +30,8 @@
   --wp-color-error: #9B2C12;
 
   /* Typography */
-  --wp-font-display: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
-  --wp-font-ui: var(--font-inter), "Inter", var(--font-noto-sc), "Noto Sans SC", system-ui, sans-serif;
+  --wp-font-display: "Montserrat", system-ui, sans-serif;
+  --wp-font-ui: "Inter", "Noto Sans SC", system-ui, sans-serif;
   --wp-type-wordmark-weight: 800;
 
   /* Spacing */
