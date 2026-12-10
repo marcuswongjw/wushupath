@@ -16,14 +16,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [{ data: athlete }, { data: callerProfile }] = await Promise.all([
-    supabase
-      .from("athletes")
-      .select("id, claimed_by_user_id")
-      .eq("handle", handle)
-      .maybeSingle(),
-    supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-  ]);
+  const { data: athlete } = await supabase
+    .from("athletes")
+    .select("id, claimed_by_user_id")
+    .eq("handle", handle)
+    .maybeSingle();
 
   if (!athlete) {
     return NextResponse.json({ error: "Athlete not found" }, { status: 404 });
@@ -37,10 +34,7 @@ export async function PATCH(
     .eq("status", "approved")
     .maybeSingle();
 
-  const canEdit =
-    athlete.claimed_by_user_id === user.id ||
-    Boolean(fam) ||
-    callerProfile?.role === "superadmin";
+  const canEdit = athlete.claimed_by_user_id === user.id || Boolean(fam);
 
   if (!canEdit) {
     return NextResponse.json(

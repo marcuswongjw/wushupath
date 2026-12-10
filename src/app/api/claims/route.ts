@@ -22,14 +22,11 @@ export async function GET(request: Request) {
     });
   }
 
-  const [{ data: athlete }, { data: callerProfile }] = await Promise.all([
-    supabase
-      .from("athletes")
-      .select("id, claimed_by_user_id, chinese_name, cohort_year, bio")
-      .eq("handle", handle)
-      .maybeSingle(),
-    supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-  ]);
+  const { data: athlete } = await supabase
+    .from("athletes")
+    .select("id, claimed_by_user_id, chinese_name, cohort_year, bio")
+    .eq("handle", handle)
+    .maybeSingle();
 
   if (!athlete) {
     return NextResponse.json({
@@ -64,7 +61,6 @@ export async function GET(request: Request) {
       .maybeSingle(),
   ]);
 
-  const isSuperadmin = callerProfile?.role === "superadmin";
   const isSelfOwner = athlete.claimed_by_user_id === user.id;
   const isApprovedParent = Boolean(famRes.data);
   const isLinkedCoach = Boolean(coachRes.data);
@@ -75,11 +71,9 @@ export async function GET(request: Request) {
       ? "parent"
       : isLinkedCoach
         ? "coach"
-        : isSuperadmin
-          ? "superadmin"
-          : null;
+        : null;
 
-  const canEdit = isSelfOwner || isApprovedParent || isSuperadmin;
+  const canEdit = isSelfOwner || isApprovedParent;
 
   return NextResponse.json({
     signedIn: true,

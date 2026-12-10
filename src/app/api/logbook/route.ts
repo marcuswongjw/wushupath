@@ -60,11 +60,10 @@ export async function POST(request: Request) {
     );
   }
 
-  // Verify caller is connected to this athlete (or superadmin)
+  // Verify caller is connected to this athlete
   const admin = createAdminClient();
-  const [{ data: profile }, { data: athlete }, { data: fam }, { data: coach }] =
+  const [{ data: athlete }, { data: fam }, { data: coach }] =
     await Promise.all([
-      admin.from("profiles").select("role").eq("id", user.id).maybeSingle(),
       admin
         .from("athletes")
         .select("id, claimed_by_user_id")
@@ -90,10 +89,7 @@ export async function POST(request: Request) {
   }
 
   const allowed =
-    profile?.role === "superadmin" ||
-    athlete.claimed_by_user_id === user.id ||
-    Boolean(fam) ||
-    Boolean(coach);
+    athlete.claimed_by_user_id === user.id || Boolean(fam) || Boolean(coach);
 
   if (!allowed) {
     return NextResponse.json(

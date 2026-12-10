@@ -17,20 +17,17 @@ export async function DELETE(
   }
 
   const admin = createAdminClient();
-  const [{ data: profile }, { data: entry }] = await Promise.all([
-    admin.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-    admin
-      .from("logbook_entries")
-      .select("id, author_user_id")
-      .eq("id", id)
-      .maybeSingle(),
-  ]);
+  const { data: entry } = await admin
+    .from("logbook_entries")
+    .select("id, author_user_id")
+    .eq("id", id)
+    .maybeSingle();
 
   if (!entry) {
     return NextResponse.json({ error: "Entry not found" }, { status: 404 });
   }
 
-  if (entry.author_user_id !== user.id && profile?.role !== "superadmin") {
+  if (entry.author_user_id !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

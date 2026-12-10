@@ -119,7 +119,7 @@ export function ClaimProfileCard({
     }
   }
 
-  // Case 1: User has edit access (claimed self, approved parent, or superadmin)
+  // Case 1: User has edit access (claimed self or approved parent)
   if (canEdit) {
     return (
       <div className="mt-5 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] border-l-4 border-l-[var(--wp-color-jade)] bg-[var(--wp-color-card)] px-5 py-4 shadow-[var(--wp-shadow-sm)]">
