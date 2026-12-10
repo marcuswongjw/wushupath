@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAthleteProfile } from "@/lib/data";
 import { RankBadge } from "@/components/ui";
+import { CopyProfileLink } from "@/components/CopyProfileLink";
 
 export const revalidate = 60;
 
@@ -16,153 +17,266 @@ export default async function AthleteProfilePage({
 
   const initials = a.fullName
     .split(" ")
+    .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p[0])
+    .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
+
   const medals = a.history.reduce(
     (acc, h) => (h.medal ? { ...acc, [h.medal]: acc[h.medal] + 1 } : acc),
     { gold: 0, silver: 0, bronze: 0 }
   );
+  const totalPodiums = medals.gold + medals.silver + medals.bronze;
+  const competitionsCount = new Set(a.history.map((h) => h.competitionSlug))
+    .size;
+  const bestOverall = a.personalBests[0]?.score ?? "—";
 
-  // Progression chart for scored entries
+  // Group history by year (newest -> oldest)
+  const years = [...new Set(a.history.map((h) => h.year))].sort(
+    (x, y) => y - x
+  );
+
+  // Progression chart for scored entries (oldest -> newest)
   const series = [...a.history]
     .reverse()
     .filter((h) => !Number.isNaN(parseFloat(h.finalScore)));
   const scores = series.map((h) => parseFloat(h.finalScore));
-  const min = scores.length ? Math.min(...scores) - 0.1 : 0;
-  const max = scores.length ? Math.max(...scores) + 0.1 : 10;
+  const rawMin = scores.length ? Math.min(...scores) : 7.5;
+  const rawMax = scores.length ? Math.max(...scores) : 9.5;
+  const min = Math.floor((rawMin - 0.15) * 10) / 10;
+  const max = Math.ceil((rawMax + 0.15) * 10) / 10;
   const W = 520,
-    H = 120,
-    P = 16;
+    H = 148,
+    PL = 34,
+    PR = 18,
+    PT = 22,
+    PB = 24;
   const pts = scores.map((s, i) => {
     const x =
       series.length === 1
-        ? W / 2
-        : P + (i * (W - 2 * P)) / (series.length - 1);
-    const y = H - P - ((s - min) / (max - min || 1)) * (H - 2 * P);
+        ? (PL + W - PR) / 2
+        : PL + (i * (W - PL - PR)) / (series.length - 1);
+    const y = H - PB - ((s - min) / (max - min || 1)) * (H - PT - PB);
     return [x, y] as const;
   });
+  const midScore = ((min + max) / 2).toFixed(1);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <Link
-        href="/athletes"
-        className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
-      >
-        ← Athlete directory
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/athletes"
+          className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+        >
+          ← Athlete directory
+        </Link>
+        <CopyProfileLink />
+      </div>
 
       {/* Profile header */}
-      <header className="mt-4 flex flex-col gap-5 rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-6 shadow-[var(--wp-shadow-sm)] sm:flex-row sm:items-center">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[var(--wp-color-ink)] font-display text-xl font-bold text-white">
-          {initials}
-        </div>
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--wp-color-ink)]">
-              {a.fullName}
-            </h1>
-            {a.chineseName ? (
-              <span className="text-lg text-[var(--wp-color-slate)]">
-                {a.chineseName}
+      <header className="mt-4 overflow-hidden rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+        <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--wp-color-ink)] font-display text-xl font-extrabold text-white ring-4 ring-[var(--wp-color-vermilion)]/15">
+            {initials}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-[var(--wp-color-ink)] sm:text-3xl">
+                {a.fullName}
+              </h1>
+              {a.chineseName ? (
+                <span className="text-lg text-[var(--wp-color-slate)]">
+                  {a.chineseName}
+                </span>
+              ) : null}
+              {a.isNationalSquad ? (
+                <span className="rounded-full bg-[var(--wp-color-vermilion-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-vermilion-deep)]">
+                  National squad
+                </span>
+              ) : null}
+              {a.claimed ? (
+                <span className="rounded-full bg-[var(--wp-color-jade-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-jade-deep)]">
+                  ✓ Verified profile
+                </span>
+              ) : null}
+            </div>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-[var(--wp-color-slate)]">
+              <span className="font-medium text-[var(--wp-color-ink)]">
+                {a.schoolName}
               </span>
-            ) : null}
-            {a.isNationalSquad ? (
-              <span className="rounded-full bg-[var(--wp-color-vermilion-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-vermilion-deep)]">
-                National squad
+              <span className="rounded-md bg-[var(--wp-color-canvas)] px-2 py-0.5 text-xs font-medium text-[var(--wp-color-slate)]">
+                {a.schoolType}
               </span>
-            ) : null}
-            {a.claimed ? (
-              <span className="rounded-full bg-[var(--wp-color-jade-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-jade-deep)]">
-                ✓ Verified profile
-              </span>
+            </div>
+
+            {a.primaryDisciplines.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {a.primaryDisciplines.map((d) => (
+                  <span
+                    key={d}
+                    className="rounded-md border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-2.5 py-0.5 text-xs font-medium text-[var(--wp-color-ink)]"
+                  >
+                    {d}
+                  </span>
+                ))}
+              </div>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-[var(--wp-color-slate)]">
-            {a.schoolName} · {a.schoolType}
-          </p>
-          {a.primaryDisciplines.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {a.primaryDisciplines.map((d) => (
-                <span
-                  key={d}
-                  className="rounded-md border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-2 py-0.5 text-xs text-[var(--wp-color-ink)]"
-                >
-                  {d}
-                </span>
-              ))}
+
+          {/* Medal pills */}
+          <div className="flex shrink-0 gap-2.5 tabular-nums">
+            <div className="rounded-xl bg-[var(--wp-color-gold-mist)] px-3.5 py-2 text-center ring-1 ring-[var(--wp-color-gold)]/25">
+              <p className="font-display text-xl font-extrabold text-[var(--wp-color-gold)]">
+                {medals.gold}
+              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--wp-color-gold)]">
+                Gold
+              </p>
             </div>
-          ) : null}
+            <div className="rounded-xl bg-slate-100 px-3.5 py-2 text-center ring-1 ring-slate-300/70">
+              <p className="font-display text-xl font-extrabold text-slate-700">
+                {medals.silver}
+              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                Silver
+              </p>
+            </div>
+            <div className="rounded-xl bg-orange-50 px-3.5 py-2 text-center ring-1 ring-orange-200">
+              <p className="font-display text-xl font-extrabold text-orange-800">
+                {medals.bronze}
+              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+                Bronze
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex gap-4 text-center tabular-nums">
-          {(["gold", "silver", "bronze"] as const).map((m) => (
-            <div key={m}>
-              <p className="font-display text-2xl font-extrabold text-[var(--wp-color-ink)]">
-                {medals[m]}
-              </p>
-              <p className="text-xs capitalize text-[var(--wp-color-slate)]">
-                {m}
-              </p>
+
+        {/* Career snapshot strip */}
+        <dl className="grid grid-cols-2 divide-y divide-[var(--wp-color-veil)] border-t border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          {[
+            ["Competitions", String(competitionsCount)],
+            ["Events entered", String(a.history.length)],
+            ["Podium finishes", String(totalPodiums)],
+            ["Personal best", bestOverall],
+          ].map(([label, value]) => (
+            <div key={label} className="px-5 py-3">
+              <dt className="text-xs text-[var(--wp-color-slate)]">{label}</dt>
+              <dd className="mt-0.5 font-display text-lg font-extrabold tabular-nums text-[var(--wp-color-ink)]">
+                {value}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       </header>
 
       {!a.claimed ? (
         <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-jade)]/30 bg-[var(--wp-color-jade-mist)]/60 p-4 sm:flex-row sm:items-center">
-          <p className="text-sm text-[var(--wp-color-ink)]">
-            Is this you or your child? Claim this profile to add a logbook and
-            manage sharing.
-          </p>
+          <div>
+            <p className="text-sm font-semibold text-[var(--wp-color-ink)]">
+              Own this athlete profile
+            </p>
+            <p className="text-xs text-[var(--wp-color-slate)]">
+              Is this you or your child? Claim it to unlock your private
+              training logbook, Nandu checklist, and parent/coach sharing.
+            </p>
+          </div>
           <Link
             href="/login"
-            className="rounded-lg bg-[var(--wp-color-jade)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--wp-color-jade-deep)]"
+            className="shrink-0 rounded-lg bg-[var(--wp-color-jade)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--wp-color-jade-deep)]"
           >
             Claim profile
           </Link>
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.5fr]">
-        {/* Personal bests */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.55fr]">
+        {/* Left column: Personal bests & progression */}
         <section>
-          <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-            Personal bests
-          </h2>
-          <div className="mt-3 space-y-2.5">
-            {a.personalBests.map((pb) => (
-              <div
-                key={pb.discipline}
-                className="flex items-center justify-between rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] px-4 py-3"
-              >
-                <div>
-                  <p className="font-semibold text-[var(--wp-color-ink)]">
-                    {pb.discipline}
-                  </p>
-                  <p className="text-xs text-[var(--wp-color-slate)]">
-                    {pb.chineseName ? `${pb.chineseName} · ` : ""}
-                    {pb.competition}
-                  </p>
-                </div>
-                <span className="font-display text-xl font-bold tabular-nums text-[var(--wp-color-vermilion)]">
-                  {pb.score}
-                </span>
-              </div>
-            ))}
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Personal bests
+            </h2>
+            <span className="text-xs text-[var(--wp-color-slate)]">
+              By routine
+            </span>
           </div>
+
+          {a.personalBests.length === 0 ? (
+            <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 text-sm text-[var(--wp-color-slate)]">
+              No scored routines recorded yet.
+            </div>
+          ) : (
+            <div className="mt-3 space-y-2.5">
+              {a.personalBests.map((pb) => (
+                <div
+                  key={pb.discipline}
+                  className="flex items-center justify-between rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] px-4 py-3 shadow-[var(--wp-shadow-sm)]"
+                >
+                  <div className="min-w-0 pr-3">
+                    <p className="truncate font-semibold text-[var(--wp-color-ink)]">
+                      {pb.discipline}
+                    </p>
+                    <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                      {pb.chineseName ? `${pb.chineseName} · ` : ""}
+                      {pb.competition}
+                    </p>
+                  </div>
+                  <span className="font-display text-xl font-extrabold tabular-nums text-[var(--wp-color-vermilion)]">
+                    {pb.score}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {pts.length > 0 ? (
             <>
-              <h2 className="mt-6 text-lg font-bold text-[var(--wp-color-ink)]">
-                Score progression
-              </h2>
-              <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-3">
+              <div className="mt-6 flex items-baseline justify-between">
+                <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+                  Score progression
+                </h2>
+                <span className="text-xs text-[var(--wp-color-slate)]">
+                  Oldest → newest
+                </span>
+              </div>
+              <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)]">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   className="h-auto w-full"
                   role="img"
                   aria-label="Final score progression across competitions"
                 >
+                  {/* Reference horizontal gridlines */}
+                  {[
+                    [PT, max.toFixed(1)],
+                    [(PT + H - PB) / 2, midScore],
+                    [H - PB, min.toFixed(1)],
+                  ].map(([gy, lbl]) => (
+                    <g key={String(lbl)}>
+                      <line
+                        x1={PL}
+                        y1={Number(gy)}
+                        x2={W - PR}
+                        y2={Number(gy)}
+                        stroke="var(--wp-color-veil)"
+                        strokeDasharray="3 3"
+                      />
+                      <text
+                        x={PL - 6}
+                        y={Number(gy) + 3}
+                        textAnchor="end"
+                        fontSize="10"
+                        fill="var(--wp-color-slate)"
+                        className="tabular-nums"
+                      >
+                        {lbl}
+                      </text>
+                    </g>
+                  ))}
+
                   <polyline
                     points={pts.map((p) => p.join(",")).join(" ")}
                     fill="none"
@@ -184,68 +298,105 @@ export default async function AthleteProfilePage({
                         x={x}
                         y={y - 9}
                         textAnchor="middle"
-                        fontSize="11"
-                        fill="var(--wp-color-slate)"
+                        fontSize="10.5"
+                        fontWeight="600"
+                        fill="var(--wp-color-ink)"
                         className="tabular-nums"
                       >
                         {series[i].finalScore}
                       </text>
+                      <text
+                        x={x}
+                        y={H - 6}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fill="var(--wp-color-slate)"
+                      >
+                        {series[i].year}
+                      </text>
                     </g>
                   ))}
                 </svg>
-                <p className="px-1 text-xs text-[var(--wp-color-slate)]">
-                  Across disciplines, oldest → newest.
+                <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
+                  Plotted across all scored events. Compare within the same
+                  routine for exact year-on-year progress.
                 </p>
               </div>
             </>
           ) : null}
         </section>
 
-        {/* Competition timeline */}
+        {/* Right column: Competition record grouped by year */}
         <section>
-          <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-            Competition record
-          </h2>
-          <ol className="mt-3 overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)]">
-            {a.history.map((h, i) => (
-              <li
-                key={i}
-                className="flex items-center gap-4 border-b border-[var(--wp-color-veil)] px-4 py-3.5 last:border-b-0"
-              >
-                {h.rank ? (
-                  <RankBadge rank={h.rank} medal={h.medal} />
-                ) : (
-                  <span className="inline-flex h-7 w-7 items-center justify-center text-xs text-[var(--wp-color-slate)]">
-                    —
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-[var(--wp-color-ink)]">
-                    {h.eventName}
-                  </p>
-                  <Link
-                    href={`/competitions/${h.competitionSlug}`}
-                    className="text-xs text-[var(--wp-color-slate)] hover:text-[var(--wp-color-jade)] hover:underline"
-                  >
-                    {h.competitionName} · {h.division}
-                  </Link>
-                  {h.scoreA !== "—" ? (
-                    <p className="mt-0.5 text-xs tabular-nums text-[var(--wp-color-slate)]">
-                      A {h.scoreA} · B {h.scoreB} · C {h.scoreC}
-                    </p>
-                  ) : null}
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Competition record
+            </h2>
+            <span className="text-xs text-[var(--wp-color-slate)]">
+              Click any event to open scorecard
+            </span>
+          </div>
+
+          <div className="mt-3 space-y-5">
+            {years.map((yr) => {
+              const items = a.history.filter((h) => h.year === yr);
+              return (
+                <div key={yr}>
+                  <h3 className="mb-2 font-display text-xs font-bold uppercase tracking-wider text-[var(--wp-color-slate)]">
+                    {yr} Season · {items.length}{" "}
+                    {items.length === 1 ? "event" : "events"}
+                  </h3>
+                  <ol className="overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+                    {items.map((h, i) => {
+                      const href = h.eventSlug
+                        ? `/competitions/${h.competitionSlug}?event=${h.eventSlug}`
+                        : `/competitions/${h.competitionSlug}`;
+                      return (
+                        <li
+                          key={i}
+                          className="border-b border-[var(--wp-color-veil)] last:border-b-0"
+                        >
+                          <Link
+                            href={href}
+                            className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[var(--wp-color-canvas)]/70"
+                          >
+                            {h.rank ? (
+                              <RankBadge rank={h.rank} medal={h.medal} />
+                            ) : (
+                              <span className="inline-flex h-7 w-7 items-center justify-center text-xs text-[var(--wp-color-slate)]">
+                                —
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[var(--wp-color-ink)]">
+                                {h.eventName}
+                              </p>
+                              <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                                {h.competitionName} · {h.division}
+                              </p>
+                              {h.scoreA !== "—" ? (
+                                <p className="mt-0.5 text-xs tabular-nums text-[var(--wp-color-slate)]">
+                                  A {h.scoreA} · B {h.scoreB} · C {h.scoreC}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="text-right">
+                              <p className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-ink)]">
+                                {h.finalScore}
+                              </p>
+                              <p className="text-[11px] font-medium text-[var(--wp-color-jade)]">
+                                Scorecard →
+                              </p>
+                            </div>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
-                <div className="text-right">
-                  <p className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-ink)]">
-                    {h.finalScore}
-                  </p>
-                  <p className="text-xs text-[var(--wp-color-slate)]">
-                    {h.year}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   getCompetitions,
   getFeaturedAthlete,
+  getFeaturedAthletes,
   getSiteStats,
   getTopClubStandings,
 } from "@/lib/data";
@@ -10,12 +11,14 @@ import { SourceBadge } from "@/components/ui";
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [stats, competitions, featured, standingsData] = await Promise.all([
-    getSiteStats(),
-    getCompetitions(),
-    getFeaturedAthlete(),
-    getTopClubStandings(),
-  ]);
+  const [stats, competitions, featured, spotlights, standingsData] =
+    await Promise.all([
+      getSiteStats(),
+      getCompetitions(),
+      getFeaturedAthlete(),
+      getFeaturedAthletes(3),
+      getTopClubStandings(),
+    ]);
 
   const recent = competitions.slice(0, 3);
   const initials = featured.fullName
@@ -184,6 +187,70 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Athlete spotlights */}
+      {spotlights.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-[var(--wp-color-ink)]">
+                Athlete spotlights
+              </h2>
+              <p className="mt-1 text-sm text-[var(--wp-color-slate)]">
+                Explore multi-event athlete records, personal bests, and score
+                timelines.
+              </p>
+            </div>
+            <Link
+              href="/athletes"
+              className="text-sm font-semibold text-[var(--wp-color-jade)] hover:underline"
+            >
+              Browse all athletes
+            </Link>
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {spotlights.map((a) => {
+              const ini = a.fullName
+                .split(" ")
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() ?? "")
+                .join("");
+              return (
+                <Link
+                  key={a.handle}
+                  href={`/athletes/${a.handle}`}
+                  className="group flex items-center gap-3.5 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)] transition-all hover:border-[var(--wp-color-vermilion)]/40 hover:shadow-[var(--wp-shadow-md)]"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--wp-color-ink)] font-display text-xs font-bold text-white">
+                    {ini}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-[var(--wp-color-ink)] group-hover:text-[var(--wp-color-vermilion)]">
+                      {a.fullName}
+                    </p>
+                    <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                      {a.schoolName}
+                    </p>
+                    <div className="mt-1.5 flex items-center gap-2 text-xs tabular-nums">
+                      {(a.goldCount ?? 0) > 0 ? (
+                        <span className="rounded-full bg-[var(--wp-color-gold-mist)] px-2 py-0.5 font-semibold text-[var(--wp-color-gold)]">
+                          {a.goldCount}G
+                        </span>
+                      ) : null}
+                      {a.bestScore ? (
+                        <span className="font-semibold text-[var(--wp-color-jade)]">
+                          PB {a.bestScore}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* School/Club standings + roles */}
       <section className="mx-auto grid max-w-6xl gap-6 px-4 pb-4 sm:px-6 md:grid-cols-[1fr_1.4fr]">
