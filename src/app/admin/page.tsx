@@ -18,12 +18,28 @@ import {
   type AdminUserItem,
 } from "@/components/AdminUsersManager";
 import { AdminAthletesManager } from "@/components/AdminAthletesManager";
+import { AdminClubsManager } from "@/components/AdminClubsManager";
+import {
+  AdminCompetitionsManager,
+  type AdminCompetitionItem,
+} from "@/components/AdminCompetitionsManager";
+import {
+  AdminInboxManager,
+  type AdminCorrectionItem,
+} from "@/components/AdminInboxManager";
 
 export const metadata = {
   title: "Admin Workspace — WushuPath",
 };
 
-type AdminTab = "claims" | "links" | "users" | "athletes";
+type AdminTab =
+  | "claims"
+  | "links"
+  | "users"
+  | "athletes"
+  | "clubs"
+  | "competitions"
+  | "inbox";
 
 export default async function AdminPage({
   searchParams,
@@ -51,20 +67,25 @@ export default async function AdminPage({
 
   const { tab: rawTab } = await searchParams;
   const activeTab: AdminTab =
-    rawTab === "links" || rawTab === "users" || rawTab === "athletes"
+    rawTab === "links" ||
+    rawTab === "users" ||
+    rawTab === "athletes" ||
+    rawTab === "clubs" ||
+    rawTab === "competitions" ||
+    rawTab === "inbox"
       ? rawTab
       : "claims";
 
   const admin = createAdminClient();
 
-  // Always fetch lightweight overview counts
+  // Lightweight overview counts
   const [
     pendingCountRes,
     usersCountRes,
     familyCountRes,
     coachCountRes,
     selfClaimedCountRes,
-    totalAthletesRes,
+    openInboxCountRes,
   ] = await Promise.all([
     admin
       .from("profile_claims")
@@ -82,7 +103,10 @@ export default async function AdminPage({
       .from("athletes")
       .select("id", { count: "exact", head: true })
       .not("claimed_by_user_id", "is", null),
-    admin.from("athletes").select("id", { count: "exact", head: true }),
+    admin
+      .from("correction_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "open"),
   ]);
 
   const pendingCount = pendingCountRes.count ?? 0;
@@ -91,9 +115,9 @@ export default async function AdminPage({
     (familyCountRes.count ?? 0) +
     (coachCountRes.count ?? 0) +
     (selfClaimedCountRes.count ?? 0);
-  const totalAthletes = totalAthletesRes.count ?? 0;
+  const openInboxCount = openInboxCountRes.count ?? 0;
 
-  // Fetch tab-specific data
+  // Tab-specific data
   let pendingClaims: AdminClaimItem[] = [];
   let reviewedClaims: AdminClaimItem[] = [];
   let selfLinks: AdminSelfLink[] = [];
@@ -101,6 +125,8 @@ export default async function AdminPage({
   let coachLinks: AdminCoachLink[] = [];
   let clubs: ClubOption[] = [];
   let userItems: AdminUserItem[] = [];
+  let competitionsList: AdminCompetitionItem[] = [];
+  let inboxItems: AdminCorrectionItem[] = [];
 
   if (activeTab === "claims") {
     const { data: claimsData } = await admin
@@ -137,7 +163,11 @@ export default async function AdminPage({
     reviewedClaims = allClaims.filter((c) => c.status !== "pending");
   }
 
-  if (activeTab === "links" || activeTab === "athletes") {
+  if (
+    activeTab === "links" ||
+    activeTab === "athletes" ||
+    activeTab === "competitions"
+  ) {
     const { data: clubRows } = await admin
       .from("schools_clubs")
       .select("id, name")
@@ -279,11 +309,55 @@ export default async function AdminPage({
     }));
   }
 
+  if (activeTab === "competitions") {
+    const { data: compRows } = await admin
+      .from("competitions")
+      .select("id, slug, name, year, status, source_label, source_url, last_imported_at")
+      .order("start_date", { ascending: false })
+      .limit(50);
+
+    competitionsList = (compRows || []).map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      year: c.year,
+      status: c.status,
+      sourceLabel: c.source_label ?? "",
+      sourceUrl: c.source_url ?? "",
+      lastImportedAt: c.last_imported_at ?? "",
+    }));
+  }
+
+  if (activeTab === "inbox") {
+    const { data: inboxRows } = await admin
+      .from("correction_requests")
+      .select(
+        "id, category, target_url, requester_name, requester_email, details, status, admin_note, created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    inboxItems = (inboxRows || []).map((r) => ({
+      id: r.id,
+      category: r.category,
+      targetUrl: r.target_url ?? null,
+      requesterName: r.requester_name ?? null,
+      requesterEmail: r.requester_email ?? null,
+      details: r.details,
+      status: r.status as "open" | "resolved" | "dismissed",
+      adminNote: r.admin_note ?? null,
+      createdAt: r.created_at,
+    }));
+  }
+
   const tabs: Array<{ id: AdminTab; label: string; badge?: number }> = [
     { id: "claims", label: "Profile Claims", badge: pendingCount },
     { id: "links", label: "Linked Accounts", badge: totalActiveLinks },
     { id: "users", label: "Users & Roles", badge: usersCount },
     { id: "athletes", label: "Athletes & Merge" },
+    { id: "clubs", label: "Clubs & Merge" },
+    { id: "competitions", label: "Competitions & Results" },
+    { id: "inbox", label: "Corrections Inbox", badge: openInboxCount },
   ];
 
   return (
@@ -325,9 +399,11 @@ export default async function AdminPage({
           ],
           ["Registered users", String(usersCount), "text-[var(--wp-color-ink)]"],
           [
-            "Total athletes",
-            totalAthletes.toLocaleString(),
-            "text-[var(--wp-color-ink)]",
+            "Open corrections",
+            String(openInboxCount),
+            openInboxCount > 0
+              ? "text-[var(--wp-color-vermilion)]"
+              : "text-[var(--wp-color-ink)]",
           ],
         ].map(([label, val, cls]) => (
           <div
@@ -413,6 +489,17 @@ export default async function AdminPage({
       {activeTab === "athletes" ? (
         <AdminAthletesManager clubs={clubs} />
       ) : null}
+
+      {activeTab === "clubs" ? <AdminClubsManager /> : null}
+
+      {activeTab === "competitions" ? (
+        <AdminCompetitionsManager
+          competitions={competitionsList}
+          clubs={clubs}
+        />
+      ) : null}
+
+      {activeTab === "inbox" ? <AdminInboxManager items={inboxItems} /> : null}
     </div>
   );
 }

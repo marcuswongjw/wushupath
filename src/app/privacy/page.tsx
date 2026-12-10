@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CorrectionRequestForm } from "@/components/CorrectionRequestForm";
 
 export const metadata = {
   title: "Privacy, Data Sources & Corrections — WushuPath",
@@ -80,23 +80,10 @@ export default function PrivacyPage() {
           <p className="mt-2 text-sm leading-relaxed text-[var(--wp-color-slate)]">
             Spot a misspelled name, two athletes with the same name who were
             merged together, a missing school transfer, or want a profile
-            detail removed? Email us with the athlete URL or competition event
-            link:
+            detail removed? Submit a request below and it goes straight to the
+            admin review queue:
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <a
-              href="mailto:hello@wushupath.com?subject=WushuPath%20Data%20Correction%20Request"
-              className="rounded-lg bg-[var(--wp-color-ink)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-vermilion)]"
-            >
-              Email hello@wushupath.com
-            </a>
-            <Link
-              href="/competitions"
-              className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
-            >
-              ← Back to results
-            </Link>
-          </div>
+          <CorrectionRequestForm />
         </section>
       </div>
     </div>
