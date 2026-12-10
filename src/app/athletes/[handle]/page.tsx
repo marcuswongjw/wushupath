@@ -125,6 +125,12 @@ export default async function AthleteProfilePage({
               ) : null}
             </div>
 
+            {a.bio ? (
+              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[var(--wp-color-slate)]">
+                {a.bio}
+              </p>
+            ) : null}
+
             {/* Represented schools & clubs history */}
             {a.affiliations.length > 0 ? (
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -202,10 +208,12 @@ export default async function AthleteProfilePage({
         </dl>
       </header>
 
-      {/* Interactive Claim Profile Card */}
-      {!a.claimed ? (
-        <ClaimProfileCard handle={a.handle} athleteName={a.fullName} />
-      ) : null}
+      {/* Interactive Claim & Edit Profile Card (supports self + multiple parents + coaches) */}
+      <ClaimProfileCard
+        handle={a.handle}
+        athleteName={a.fullName}
+        isAlreadyVerified={a.claimed}
+      />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.55fr]">
         {/* Left column: Discipline pathway, personal bests & progression */}

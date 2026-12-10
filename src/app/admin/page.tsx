@@ -36,7 +36,7 @@ export default async function AdminPage() {
     admin
       .from("profile_claims")
       .select(
-        "id, relationship, verification_note, status, created_at, reviewed_at, athletes(handle, full_name), requester:profiles!profile_claims_requester_user_id_fkey(display_name, email)"
+        "id, relationship, verification_note, status, created_at, reviewed_at, athletes(handle, full_name), requester:profiles!profile_claims_requester_user_id_profiles_id_fk(display_name, email)"
       )
       .order("created_at", { ascending: false })
       .limit(100),

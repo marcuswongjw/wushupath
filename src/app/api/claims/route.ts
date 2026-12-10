@@ -14,32 +14,85 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ signedIn: false, claim: null });
+    return NextResponse.json({
+      signedIn: false,
+      canEdit: false,
+      connectionRole: null,
+      claim: null,
+    });
   }
 
-  const { data: athlete } = await supabase
-    .from("athletes")
-    .select("id, claimed_by_user_id")
-    .eq("handle", handle)
-    .maybeSingle();
+  const [{ data: athlete }, { data: callerProfile }] = await Promise.all([
+    supabase
+      .from("athletes")
+      .select("id, claimed_by_user_id, chinese_name, cohort_year, bio")
+      .eq("handle", handle)
+      .maybeSingle(),
+    supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+  ]);
 
   if (!athlete) {
-    return NextResponse.json({ signedIn: true, claim: null });
+    return NextResponse.json({
+      signedIn: true,
+      canEdit: false,
+      connectionRole: null,
+      claim: null,
+    });
   }
 
-  const { data: claim } = await supabase
-    .from("profile_claims")
-    .select("id, relationship, status, created_at")
-    .eq("athlete_id", athlete.id)
-    .eq("requester_user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [claimRes, famRes, coachRes] = await Promise.all([
+    supabase
+      .from("profile_claims")
+      .select("id, relationship, status, created_at")
+      .eq("athlete_id", athlete.id)
+      .eq("requester_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("family_connections")
+      .select("id, status")
+      .eq("athlete_id", athlete.id)
+      .eq("parent_user_id", user.id)
+      .eq("status", "approved")
+      .maybeSingle(),
+    supabase
+      .from("coach_squad_members")
+      .select("id")
+      .eq("athlete_id", athlete.id)
+      .eq("coach_user_id", user.id)
+      .maybeSingle(),
+  ]);
+
+  const isSuperadmin = callerProfile?.role === "superadmin";
+  const isSelfOwner = athlete.claimed_by_user_id === user.id;
+  const isApprovedParent = Boolean(famRes.data);
+  const isLinkedCoach = Boolean(coachRes.data);
+
+  const connectionRole = isSelfOwner
+    ? "self"
+    : isApprovedParent
+      ? "parent"
+      : isLinkedCoach
+        ? "coach"
+        : isSuperadmin
+          ? "superadmin"
+          : null;
+
+  const canEdit = isSelfOwner || isApprovedParent || isSuperadmin;
 
   return NextResponse.json({
     signedIn: true,
-    isOwner: athlete.claimed_by_user_id === user.id,
-    claim: claim ?? null,
+    canEdit,
+    connectionRole,
+    claim: claimRes.data ?? null,
+    editable: canEdit
+      ? {
+          chineseName: athlete.chinese_name ?? "",
+          cohortYear: athlete.cohort_year ? String(athlete.cohort_year) : "",
+          bio: athlete.bio ?? "",
+        }
+      : null,
   });
 }
 
@@ -88,7 +141,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Athlete not found" }, { status: 404 });
   }
 
-  // Prevent duplicate pending claims by the same user for the same athlete
+  // Prevent duplicate pending/approved claims by the SAME user for the same athlete
+  // (Multiple DIFFERENT users — e.g. self + mum + dad + coach — are allowed!)
   const { data: existing } = await supabase
     .from("profile_claims")
     .select("id, status, relationship, created_at")

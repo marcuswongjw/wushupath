@@ -180,6 +180,7 @@ export interface DisciplineProgression {
 
 export interface AthleteProfileDetail extends Omit<SampleAthlete, "history" | "cohort"> {
   cohortYear: number | null;
+  bio: string | null;
   currentSchoolSlug: string | null;
   affiliations: AthleteAffiliation[];
   disciplineProgressions: DisciplineProgression[];
@@ -797,6 +798,7 @@ export async function getAthleteProfile(
     return {
       ...sample,
       cohortYear: sample.cohort ? Number(sample.cohort) || null : null,
+      bio: null,
       currentSchoolSlug: null,
       affiliations: [
         {
@@ -814,7 +816,7 @@ export async function getAthleteProfile(
   const { data: ath } = await sb
     .from("athletes")
     .select(
-      "id, handle, full_name, chinese_name, cohort_year, is_national_squad, claimed_by_user_id, schools_clubs(slug, name, org_type)"
+      "id, handle, full_name, chinese_name, cohort_year, bio, is_national_squad, claimed_by_user_id, schools_clubs(slug, name, org_type)"
     )
     .eq("handle", handle)
     .maybeSingle();
@@ -992,6 +994,7 @@ export async function getAthleteProfile(
     currentSchoolSlug: curClubObj?.slug ?? affiliations[0]?.slug ?? null,
     schoolType: formatOrgType(curClubObj?.org_type),
     cohortYear: ath.cohort_year ?? null,
+    bio: ath.bio ?? null,
     isNationalSquad: ath.is_national_squad,
     claimed: Boolean(ath.claimed_by_user_id),
     primaryDisciplines: [...families],
@@ -1014,6 +1017,7 @@ export async function getFeaturedAthlete(): Promise<AthleteProfileDetail> {
   return {
     ...s,
     cohortYear: Number(s.cohort) || null,
+    bio: null,
     currentSchoolSlug: null,
     affiliations: [],
     disciplineProgressions: [],
