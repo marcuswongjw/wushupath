@@ -41,6 +41,22 @@ export function formatYearSpan(years: number[]): string {
 }
 
 /**
+ * Group-event scorecards in NSG/SNWC list the school/team entry in the Name column
+ * (e.g. "Bukit Panjang Primary School Snrb", "Maha Bodhi School Jnrb", or the school name itself).
+ * Keep them on Group Event scorecards, but exclude them from individual athlete rosters/directories.
+ */
+export function isTeamPlaceholderName(fullName: string, schoolName?: string | null): boolean {
+  const n = fullName.trim();
+  if (!n) return true;
+  if (/\b(jnrb|jnrg|snrb|snrg)\b/i.test(n)) return true;
+  if (/\b(primary school|secondary school|high school|junior college|girls' school|boys' school|public school|institution)\b/i.test(n)) {
+    return true;
+  }
+  if (schoolName && n.toLowerCase() === schoolName.trim().toLowerCase()) return true;
+  return false;
+}
+
+/**
  * Determine routine tier rank on the Singapore Wushu progression ladder:
  * 3-Duan / 4-Duan / 5-Duan / Elementary -> 1st Int. -> 2nd/3rd Int. / 24/32/42-Form -> Optional
  */
@@ -244,8 +260,14 @@ export function normalizeDivisionBucket(division: string): string {
   if (low.includes("a division")) return "A Division";
   if (low.includes("b division")) return "B Division";
   if (low.includes("c division")) return "C Division";
-  if (low.includes("senior")) return "Senior (Primary)";
+  if (low.includes("young children")) return "Young Children";
   if (low.includes("children")) return "Children";
+  if (low.includes("teenage")) return "Teenage";
+  if (low.includes("middle")) return "Middle-Age";
+  if (low.includes("elderly")) return "Elderly";
+  if (low.includes("senior boys") || low.includes("senior girls"))
+    return "Senior (Primary)";
+  if (low.includes("senior")) return "Senior";
   if (low.includes("youth") && low.includes("junior")) return "Youth & Junior";
   if (low.includes("youth")) return "Youth";
   if (low.includes("junior")) return "Junior";
@@ -607,7 +629,38 @@ export async function searchAthletes(
       .order("full_name", { ascending: true })
       .limit(limit);
 
-    return (data || []).map((a) => {
+    return (data || [])
+      .map((a) => {
+        const club = Array.isArray(a.schools_clubs)
+          ? a.schools_clubs[0]
+          : a.schools_clubs;
+        const clubObj = club as {
+          slug?: string;
+          name?: string;
+          org_type?: string;
+        } | null;
+        return {
+          handle: a.handle,
+          fullName: a.full_name,
+          chineseName: a.chinese_name as string | null,
+          schoolSlug: clubObj?.slug ?? null,
+          schoolName: clubObj?.name ?? "Independent",
+          schoolType: formatOrgType(clubObj?.org_type),
+        };
+      })
+      .filter((a) => !isTeamPlaceholderName(a.fullName, a.schoolName));
+  }
+
+  const { data } = await sb
+    .from("athletes")
+    .select(
+      "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)"
+    )
+    .order("full_name", { ascending: true })
+    .limit(limit * 2);
+
+  return (data || [])
+    .map((a) => {
       const club = Array.isArray(a.schools_clubs)
         ? a.schools_clubs[0]
         : a.schools_clubs;
@@ -624,35 +677,9 @@ export async function searchAthletes(
         schoolName: clubObj?.name ?? "Independent",
         schoolType: formatOrgType(clubObj?.org_type),
       };
-    });
-  }
-
-  const { data } = await sb
-    .from("athletes")
-    .select(
-      "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)"
-    )
-    .order("full_name", { ascending: true })
-    .limit(limit);
-
-  return (data || []).map((a) => {
-    const club = Array.isArray(a.schools_clubs)
-      ? a.schools_clubs[0]
-      : a.schools_clubs;
-    const clubObj = club as {
-      slug?: string;
-      name?: string;
-      org_type?: string;
-    } | null;
-    return {
-      handle: a.handle,
-      fullName: a.full_name,
-      chineseName: a.chinese_name as string | null,
-      schoolSlug: clubObj?.slug ?? null,
-      schoolName: clubObj?.name ?? "Independent",
-      schoolType: formatOrgType(clubObj?.org_type),
-    };
-  });
+    })
+    .filter((a) => !isTeamPlaceholderName(a.fullName, a.schoolName))
+    .slice(0, limit);
 }
 
 export async function getFeaturedAthletes(
@@ -1068,8 +1095,8 @@ export async function getClubProfile(
     yearsSet.add(year);
 
     if (!ath?.handle || !ath.full_name) continue;
-    // Skip group-event rows where athlete name is identical to the school name
-    if (ath.full_name.toLowerCase() === club.name.toLowerCase()) continue;
+    // Skip group-event rows where athlete name is a school/division team placeholder (e.g. "Bukit Panjang Primary School Snrb")
+    if (isTeamPlaceholderName(ath.full_name, club.name)) continue;
 
     const cur: ClubRosterAthlete = rosterMap.get(ath.handle) ?? {
       handle: ath.handle,

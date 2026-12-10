@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCompetitionDetail, normalizeDivisionBucket } from "@/lib/data";
+import { getCompetitionRules, getEventRuleHint } from "@/lib/competition-rules";
 import { AbcBreakdown, RankBadge, SourceBadge } from "@/components/ui";
 
 export const revalidate = 60;
@@ -14,15 +15,20 @@ const GENDER_LABELS: Record<string, string> = {
 };
 
 const DIVISION_ORDER = [
+  "Young Children",
   "Children",
   "Junior",
   "Senior (Primary)",
+  "Teenage",
   "Youth",
   "Youth & Junior",
   "C Division",
   "B Division",
   "A Division",
   "Open",
+  "Middle-Age",
+  "Senior",
+  "Elderly",
 ];
 
 function buildFilterUrl(
@@ -53,6 +59,7 @@ export default async function CompetitionScorecardPage({
   if (!comp) notFound();
 
   const isNsg = comp.organiser.toUpperCase().includes("MOE");
+  const rules = getCompetitionRules(comp.slug, comp.year);
 
   // Available filter options from all events in this competition
   const availableDivisions = [
@@ -80,6 +87,9 @@ export default async function CompetitionScorecardPage({
   });
 
   const event = comp.activeEvent;
+  const eventHint = event
+    ? getEventRuleHint(comp.slug, comp.year, event.name, event.division)
+    : null;
   const hasAbc = Boolean(
     event?.results.some((r) => r.scoreA || r.scoreB || r.scoreC)
   );
@@ -117,6 +127,114 @@ export default async function CompetitionScorecardPage({
           events
         </p>
       </header>
+
+      {/* Competition Rules & Age Group Reference */}
+      {rules ? (
+        <details className="mt-5 overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+          <summary className="flex cursor-pointer items-center justify-between px-5 py-3.5 text-sm font-bold text-[var(--wp-color-ink)] hover:bg-[var(--wp-color-canvas)]/60">
+            <span>
+              Rules, Age Groups &amp; Birth-Year Cutoffs ({comp.year})
+            </span>
+            <span className="text-xs font-semibold text-[var(--wp-color-jade)]">
+              Show / hide details
+            </span>
+          </summary>
+          <div className="space-y-4 border-t border-[var(--wp-color-veil)] px-5 py-4 text-xs leading-relaxed text-[var(--wp-color-slate)]">
+            <p className="text-sm text-[var(--wp-color-ink)]">{rules.summary}</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg bg-[var(--wp-color-canvas)] p-3.5">
+                <p className="font-bold text-[var(--wp-color-ink)]">
+                  Entry &amp; Event Limits
+                </p>
+                <p className="mt-1">{rules.entryLimit}</p>
+                <p className="mt-2 font-bold text-[var(--wp-color-ink)]">
+                  Scoring &amp; Awards
+                </p>
+                <p className="mt-1">{rules.scoringSystem}</p>
+              </div>
+              <div className="rounded-lg bg-[var(--wp-color-canvas)] p-3.5">
+                <p className="font-bold text-[var(--wp-color-ink)]">
+                  Time Limits
+                </p>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {rules.timeLimits.map((tl) => (
+                    <li key={tl}>{tl}</li>
+                  ))}
+                </ul>
+                {rules.attireNotes ? (
+                  <>
+                    <p className="mt-2 font-bold text-[var(--wp-color-ink)]">
+                      Attire Notes
+                    </p>
+                    <p className="mt-1">{rules.attireNotes}</p>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Competitive Age Groups */}
+            <div>
+              <p className="font-bold text-[var(--wp-color-ink)]">
+                {rules.traditionalAgeGroups
+                  ? "Competitive Routines (Wubuquan, Duan & International) Age Groups"
+                  : "Age Groups / Divisions"}
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {rules.ageGroups.map((g) => (
+                  <div
+                    key={g.name}
+                    className="rounded-lg border border-[var(--wp-color-veil)] bg-white p-2.5"
+                  >
+                    <p className="font-semibold text-[var(--wp-color-ink)]">
+                      {g.name}{" "}
+                      {g.chinese ? (
+                        <span className="font-normal text-[var(--wp-color-slate)]">
+                          {g.chinese}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-0.5 tabular-nums text-[var(--wp-color-vermilion)]">
+                      {g.ages} · {g.birthYears}
+                    </p>
+                    {g.routines ? (
+                      <p className="mt-0.5 text-[11px]">{g.routines}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Traditional Age Groups (Pesta Sukan) */}
+            {rules.traditionalAgeGroups ? (
+              <div>
+                <p className="font-bold text-[var(--wp-color-ink)]">
+                  Traditional Routines Age Groups (T1–T7)
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {rules.traditionalAgeGroups.map((g) => (
+                    <div
+                      key={g.name}
+                      className="rounded-lg border border-[var(--wp-color-veil)] bg-white p-2.5"
+                    >
+                      <p className="font-semibold text-[var(--wp-color-ink)]">
+                        {g.name}{" "}
+                        {g.chinese ? (
+                          <span className="font-normal text-[var(--wp-color-slate)]">
+                            {g.chinese}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="mt-0.5 tabular-nums text-[var(--wp-color-jade)]">
+                        {g.ages} · {g.birthYears}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
 
       {/* Division / Age Group & Gender Filters */}
       {comp.events.length > 0 ? (
@@ -248,6 +366,11 @@ export default async function CompetitionScorecardPage({
                   {event.scheduledDate ? ` · ${event.scheduledDate}` : ""}
                   {event.sessionLabel ? ` · ${event.sessionLabel}` : ""}
                 </p>
+                {eventHint ? (
+                  <p className="mt-1.5 inline-block rounded-md bg-[var(--wp-color-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--wp-color-ink)]">
+                    {eventHint}
+                  </p>
+                ) : null}
               </div>
               <span className="text-xs tabular-nums text-[var(--wp-color-slate)]">
                 {event.results.length} entries
