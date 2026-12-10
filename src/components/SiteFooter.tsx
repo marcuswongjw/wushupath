@@ -39,6 +39,9 @@ export function SiteFooter() {
             <Link href="/calendar" className="hover:text-[var(--wp-color-ink)]">
               Calendar
             </Link>
+            <Link href="/privacy" className="hover:text-[var(--wp-color-ink)]">
+              Privacy &amp; Corrections
+            </Link>
             <Link href="/login" className="hover:text-[var(--wp-color-ink)]">
               Log in
             </Link>

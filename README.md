@@ -6,18 +6,21 @@ Singapore Wushu results, athlete profiles and training logbooks — sibling plat
 
 ## Status
 
-Clickable prototype backed by sample data in `src/lib/sample-data.ts` (names and scores are illustrative, not real results). The database schema and RLS policies are ready but pages don't query the database yet.
+Live production web application backed by Supabase Postgres (NSG, Pesta Sukan, and Singapore National Wushu Championships results), Row-Level Security, and Google/Email authentication. Sample data in `src/lib/sample-data.ts` is disabled in production and only used when `NEXT_PUBLIC_DEMO_MODE=true`.
 
 | Route | Page |
 | --- | --- |
-| `/` | Home: search, featured profile, recent scorecards, school medal tally, role cards |
+| `/` | Home: search, featured profile, recent scorecards, club medal tally, role cards |
 | `/competitions` | Competitions grouped by year |
-| `/competitions/[slug]?event=…` | Scorecard with A/B/C breakdown (bookmarkable event selection) |
-| `/athletes?q=…` | Athlete directory (English, 中文, or school search) |
-| `/athletes/[handle]` | Profile: PBs, progression chart, competition record, claim CTA |
-| `/how-scoring-works` | Plain-English guide to IWUF & NSG Taolu A/B/C scoring |
+| `/competitions/[slug]?event=…` | Scorecard with A/B/C breakdown, rules, division & gender filters |
+| `/athletes?q=…&page=…` | Paginated athlete directory (English, 中文, or school search) |
+| `/athletes/[handle]` | Profile: PBs, discipline pathway, chronological score timeline, claim & edit CTA |
+| `/clubs` & `/clubs/[slug]` | Schools & clubs directory, rosters with years represented, group results & coaches |
+| `/guide` & `/how-scoring-works` | Singapore Wushu pathway guide & IWUF/NSG Taolu A/B/C scoring |
 | `/calendar` | Singapore Wushu annual competition calendar |
-| `/login` | Sign-in / profile claim entry (Supabase Auth ready) |
+| `/parent` & `/coach` | Private parent & coach workspaces (training logbooks, benchmarks, debriefs) |
+| `/admin` | Superadmin claim review queue (transactional approve/revoke) |
+| `/privacy` | Data sources, logbook privacy model & correction requests |
 
 ## Local setup
 
@@ -32,7 +35,8 @@ npm run dev
 ```bash
 npm run db:generate   # create SQL migration from src/db/schema.ts
 npm run db:push       # apply to Supabase
-# then run supabase/rls.sql in the Supabase SQL editor
+# then apply supabase/rls.sql, supabase/auth-trigger.sql,
+# supabase/claim-transition.sql, and supabase/aggregates.sql
 ```
 
 ### Schema overview

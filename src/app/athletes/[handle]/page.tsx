@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatYearSpan, getAthleteProfile } from "@/lib/data";
@@ -6,6 +7,23 @@ import { CopyProfileLink } from "@/components/CopyProfileLink";
 import { ClaimProfileCard } from "@/components/ClaimProfileCard";
 
 export const revalidate = 60;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}): Promise<Metadata> {
+  const { handle } = await params;
+  const a = await getAthleteProfile(handle);
+  if (!a) return { title: "Athlete not found — WushuPath" };
+  const pb = a.personalBests[0]
+    ? ` PB ${a.personalBests[0].score} (${a.personalBests[0].discipline}).`
+    : "";
+  return {
+    title: `${a.fullName}${a.chineseName ? ` (${a.chineseName})` : ""} — WushuPath`,
+    description: `${a.fullName} (${a.schoolName}) Singapore Wushu competition results, personal bests, and progression.${pb}`,
+  };
+}
 
 export default async function AthleteProfilePage({
   params,
@@ -248,9 +266,11 @@ export default async function AthleteProfilePage({
                         {dp.bestScore}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--wp-color-slate)]">
-                      <span className="truncate pr-2">
-                        Latest: {dp.latestRoutine} ({dp.latestScore})
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[var(--wp-color-slate)]">
+                      <span className="truncate">
+                        {dp.routineChanged
+                          ? `${dp.earliestRoutine} → ${dp.latestRoutine}`
+                          : `Latest: ${dp.latestRoutine} (${dp.latestScore})`}
                       </span>
                       {dp.delta !== null ? (
                         <span
@@ -262,6 +282,10 @@ export default async function AthleteProfilePage({
                         >
                           {dp.delta >= 0 ? "+" : ""}
                           {dp.delta.toFixed(3)} ({dp.entriesCount} runs)
+                        </span>
+                      ) : dp.routineChanged ? (
+                        <span className="shrink-0 rounded bg-[var(--wp-color-canvas)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--wp-color-jade)]">
+                          Routine step-up
                         </span>
                       ) : (
                         <span className="shrink-0">1 run</span>

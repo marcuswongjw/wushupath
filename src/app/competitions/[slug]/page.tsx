@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCompetitionDetail, normalizeDivisionBucket } from "@/lib/data";
@@ -5,6 +6,20 @@ import { getCompetitionRules, getEventRuleHint } from "@/lib/competition-rules";
 import { AbcBreakdown, RankBadge, SourceBadge } from "@/components/ui";
 
 export const revalidate = 60;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const comp = await getCompetitionDetail(slug);
+  if (!comp) return { title: "Competition not found — WushuPath" };
+  return {
+    title: `${comp.name} Results — WushuPath`,
+    description: `Official scorecards and results for ${comp.name} (${comp.organiser}, ${comp.dateRange}). ${comp.eventCount} events · ${comp.totalEntries.toLocaleString()} entries.`,
+  };
+}
 
 const GENDER_LABELS: Record<string, string> = {
   boys: "Boys",
@@ -93,6 +108,13 @@ export default async function CompetitionScorecardPage({
   const hasAbc = Boolean(
     event?.results.some((r) => r.scoreA || r.scoreB || r.scoreC)
   );
+  const importedLabel = comp.lastImportedAt
+    ? new Date(comp.lastImportedAt).toLocaleDateString("en-SG", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -105,10 +127,27 @@ export default async function CompetitionScorecardPage({
 
       <header className="mt-4 flex flex-col gap-3 border-b border-[var(--wp-color-veil)] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <SourceBadge
-            status={comp.status}
-            label={comp.sourceLabel ?? undefined}
-          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <SourceBadge
+              status={comp.status}
+              label={comp.sourceLabel ?? undefined}
+            />
+            {comp.sourceUrl ? (
+              <a
+                href={comp.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+              >
+                Original source ↗
+              </a>
+            ) : null}
+            {importedLabel ? (
+              <span className="text-xs text-[var(--wp-color-slate)]">
+                Imported {importedLabel}
+              </span>
+            ) : null}
+          </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--wp-color-ink)]">
             {comp.name}
           </h1>
@@ -122,10 +161,18 @@ export default async function CompetitionScorecardPage({
             {comp.venue ? ` · ${comp.venue}` : ""}
           </p>
         </div>
-        <p className="text-sm tabular-nums text-[var(--wp-color-slate)]">
-          {comp.totalEntries.toLocaleString()} entries · {comp.eventCount}{" "}
-          events
-        </p>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <p className="text-sm tabular-nums text-[var(--wp-color-slate)]">
+            {comp.totalEntries.toLocaleString()} entries · {comp.eventCount}{" "}
+            events
+          </p>
+          <Link
+            href="/privacy#corrections"
+            className="text-xs text-[var(--wp-color-slate)] underline-offset-2 hover:text-[var(--wp-color-ink)] hover:underline"
+          >
+            Report a score or name correction
+          </Link>
+        </div>
       </header>
 
       {/* Competition Rules & Age Group Reference */}

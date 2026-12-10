@@ -7,11 +7,26 @@ import {
   type SampleCompetition,
 } from "./sample-data";
 
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 function getPublicClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) return null;
   return createSupabaseClient(url, anon, { auth: { persistSession: false } });
+}
+
+/**
+ * Sanitize user search input before interpolating into a PostgREST `.or()` filter expression
+ * so commas, parentheses, and wildcard characters cannot break or inject filter clauses.
+ */
+function sanitizePostgrestPattern(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[,()\\*]/g, " ")
+    .replace(/[%_]/g, (m) => `\\${m}`)
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export const ORG_TYPE_LABELS: Record<string, string> = {
@@ -93,6 +108,8 @@ export interface CompetitionSummary {
   venue: string | null;
   status: "official" | "provisional" | "upcoming";
   sourceLabel: string | null;
+  sourceUrl?: string | null;
+  lastImportedAt?: string | null;
   totalEntries: number;
   eventCount: number;
 }
@@ -160,6 +177,14 @@ export interface AthleteCardSummary {
   topDiscipline?: string | null;
 }
 
+export interface AthleteSearchResult {
+  athletes: AthleteCardSummary[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  error: string | null;
+}
+
 export interface AthleteAffiliation {
   slug: string | null;
   name: string;
@@ -173,9 +198,13 @@ export interface DisciplineProgression {
   highestTier: string;
   bestScore: string;
   latestScore: string;
+  earliestScore: string;
+  earliestRoutine: string;
+  latestRoutine: string;
+  routineChanged: boolean;
+  /** Delta only when comparing the exact same routine; null if routine changed */
   delta: number | null;
   entriesCount: number;
-  latestRoutine: string;
 }
 
 export interface AthleteProfileDetail extends Omit<SampleAthlete, "history" | "cohort"> {
@@ -186,6 +215,8 @@ export interface AthleteProfileDetail extends Omit<SampleAthlete, "history" | "c
   disciplineProgressions: DisciplineProgression[];
   history: Array<
     SampleAthlete["history"][number] & {
+      eventDate?: string;
+      routineName?: string;
       eventSlug?: string;
       schoolName?: string;
       schoolSlug?: string | null;
@@ -293,11 +324,14 @@ export function normalizeDivisionBucket(division: string): string {
 export async function getSiteStats(): Promise<SiteStats> {
   const sb = getPublicClient();
   if (!sb) {
-    return {
-      competitions: SAMPLE_COMPETITIONS.length,
-      athletes: SAMPLE_ATHLETES.length,
-      results: 1753,
-    };
+    if (IS_DEMO_MODE) {
+      return {
+        competitions: SAMPLE_COMPETITIONS.length,
+        athletes: SAMPLE_ATHLETES.length,
+        results: 1753,
+      };
+    }
+    return { competitions: 0, athletes: 0, results: 0 };
   }
   const [c, a, r] = await Promise.all([
     sb.from("competitions").select("id", { count: "exact", head: true }),
@@ -313,16 +347,16 @@ export async function getSiteStats(): Promise<SiteStats> {
 
 export async function getCompetitions(): Promise<CompetitionSummary[]> {
   const sb = getPublicClient();
-  if (!sb) return SAMPLE_COMPETITIONS;
+  if (!sb) return IS_DEMO_MODE ? SAMPLE_COMPETITIONS : [];
 
   const { data: comps, error } = await sb
     .from("competitions")
     .select(
-      "id, slug, name, chinese_name, organiser, year, start_date, end_date, venue, status, source_label, events(entry_count)"
+      "id, slug, name, chinese_name, organiser, year, start_date, end_date, venue, status, source_label, source_url, last_imported_at, events(entry_count)"
     )
     .order("start_date", { ascending: false });
 
-  if (error || !comps || comps.length === 0) return SAMPLE_COMPETITIONS;
+  if (error || !comps) return [];
 
   return comps.map((c) => {
     const evs = (c.events as Array<{ entry_count: number }>) || [];
@@ -336,6 +370,8 @@ export async function getCompetitions(): Promise<CompetitionSummary[]> {
       venue: c.venue,
       status: mapStatus(c.status),
       sourceLabel: c.source_label,
+      sourceUrl: c.source_url ?? null,
+      lastImportedAt: c.last_imported_at ?? null,
       eventCount: evs.length,
       totalEntries: evs.reduce((sum, e) => sum + (e.entry_count || 0), 0),
     };
@@ -349,6 +385,7 @@ export async function getCompetitionDetail(
 ): Promise<CompetitionDetail | null> {
   const sb = getPublicClient();
   if (!sb) {
+    if (!IS_DEMO_MODE) return null;
     const sample: SampleCompetition | undefined = SAMPLE_COMPETITIONS.find(
       (c) => c.slug === slug
     );
@@ -379,6 +416,8 @@ export async function getCompetitionDetail(
       null;
     return {
       ...sample,
+      sourceUrl: null,
+      lastImportedAt: null,
       events,
       activeEvent: active
         ? {
@@ -417,7 +456,7 @@ export async function getCompetitionDetail(
   const { data: comp } = await sb
     .from("competitions")
     .select(
-      "id, slug, name, chinese_name, organiser, year, start_date, end_date, venue, status, source_label"
+      "id, slug, name, chinese_name, organiser, year, start_date, end_date, venue, status, source_label, source_url, last_imported_at"
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -528,6 +567,8 @@ export async function getCompetitionDetail(
     venue: comp.venue,
     status: mapStatus(comp.status),
     sourceLabel: comp.source_label,
+    sourceUrl: comp.source_url ?? null,
+    lastImportedAt: comp.last_imported_at ?? null,
     eventCount: events.length,
     totalEntries: events.reduce((s, e) => s + (e.entryCount || 0), 0),
     events,
@@ -541,66 +582,63 @@ export async function getTopClubStandings(): Promise<{
 }> {
   const sb = getPublicClient();
   if (!sb) {
-    return {
-      title: "2026 NSG Sec/JC school medal tally",
-      standings: SCHOOL_STANDINGS_2026.map((s) => ({ ...s, slug: null })),
-    };
+    if (IS_DEMO_MODE) {
+      return {
+        title: "2026 NSG Sec/JC school medal tally (Demo)",
+        standings: SCHOOL_STANDINGS_2026.map((s) => ({ ...s, slug: null })),
+      };
+    }
+    return { title: "All-time club & school medal tally", standings: [] };
   }
 
-  const { data: rows } = await sb
-    .from("results")
-    .select("medal, schools_clubs(slug, name, short_name)")
-    .in("medal", ["gold", "silver", "bronze"]);
+  const { data: rows, error } = await sb
+    .from("v_club_medal_tally")
+    .select("slug, name, short_name, gold, silver, bronze")
+    .gt("total_medals", 0)
+    .order("gold", { ascending: false })
+    .order("silver", { ascending: false })
+    .order("bronze", { ascending: false })
+    .limit(8);
 
-  if (!rows || rows.length === 0) {
-    return {
-      title: "2026 NSG Sec/JC school medal tally",
-      standings: SCHOOL_STANDINGS_2026.map((s) => ({ ...s, slug: null })),
-    };
+  if (error || !rows) {
+    return { title: "All-time club & school medal tally", standings: [] };
   }
-
-  const tally = new Map<string, SchoolStanding>();
-  for (const r of rows) {
-    const club = Array.isArray(r.schools_clubs)
-      ? r.schools_clubs[0]
-      : r.schools_clubs;
-    const clubObj = club as {
-      slug?: string;
-      name?: string;
-      short_name?: string;
-    } | null;
-    if (!clubObj?.name) continue;
-    const cur = tally.get(clubObj.name) ?? {
-      slug: clubObj.slug ?? null,
-      school: clubObj.name,
-      short: clubObj.short_name || clubObj.name,
-      gold: 0,
-      silver: 0,
-      bronze: 0,
-    };
-    if (r.medal === "gold") cur.gold++;
-    else if (r.medal === "silver") cur.silver++;
-    else if (r.medal === "bronze") cur.bronze++;
-    tally.set(clubObj.name, cur);
-  }
-
-  const sorted = [...tally.values()]
-    .sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze)
-    .slice(0, 8);
 
   return {
     title: "All-time club & school medal tally",
-    standings: sorted,
+    standings: rows.map((r) => ({
+      slug: r.slug ?? null,
+      school: r.name,
+      short: r.short_name || r.name,
+      gold: Number(r.gold ?? 0),
+      silver: Number(r.silver ?? 0),
+      bronze: Number(r.bronze ?? 0),
+    })),
   };
 }
 
 export async function searchAthletes(
   query: string,
-  limit = 48
-): Promise<AthleteCardSummary[]> {
+  pageSize = 48,
+  page = 1
+): Promise<AthleteSearchResult> {
+  const safePage = Math.max(1, Math.floor(page));
+  const safeSize = Math.min(96, Math.max(12, Math.floor(pageSize)));
+  const from = (safePage - 1) * safeSize;
+  const to = from + safeSize - 1;
+
   const sb = getPublicClient();
   const needle = query.trim();
   if (!sb) {
+    if (!IS_DEMO_MODE) {
+      return {
+        athletes: [],
+        totalCount: 0,
+        page: safePage,
+        pageSize: safeSize,
+        error: "Directory is temporarily unavailable.",
+      };
+    }
     const low = needle.toLowerCase();
     const list = low
       ? SAMPLE_ATHLETES.filter((a) =>
@@ -609,42 +647,71 @@ export async function searchAthletes(
           )
         )
       : SAMPLE_ATHLETES;
-    return list.map((a) => ({
-      handle: a.handle,
-      fullName: a.fullName,
-      chineseName: a.chineseName,
-      schoolSlug: null,
-      schoolName: a.schoolName,
-      schoolType: a.schoolType,
-    }));
+    return {
+      athletes: list.slice(from, to + 1).map((a) => ({
+        handle: a.handle,
+        fullName: a.fullName,
+        chineseName: a.chineseName,
+        schoolSlug: null,
+        schoolName: a.schoolName,
+        schoolType: a.schoolType,
+      })),
+      totalCount: list.length,
+      page: safePage,
+      pageSize: safeSize,
+      error: null,
+    };
   }
 
-  if (needle) {
-    const { data: matchingClubs } = await sb
+  const sanitized = sanitizePostgrestPattern(needle);
+
+  if (sanitized) {
+    const { data: matchingClubs, error: clubErr } = await sb
       .from("schools_clubs")
       .select("id")
-      .ilike("name", `%${needle}%`)
-      .limit(20);
+      .ilike("name", `%${sanitized}%`)
+      .limit(25);
+
+    if (clubErr) {
+      return {
+        athletes: [],
+        totalCount: 0,
+        page: safePage,
+        pageSize: safeSize,
+        error: "Search is temporarily unavailable. Please try again in a moment.",
+      };
+    }
 
     const clubIds = (matchingClubs || []).map((c) => c.id);
     const orParts = [
-      `full_name.ilike.%${needle}%`,
-      `chinese_name.ilike.%${needle}%`,
+      `full_name.ilike.%${sanitized}%`,
+      `chinese_name.ilike.%${sanitized}%`,
     ];
     if (clubIds.length > 0) {
       orParts.push(`current_school_club_id.in.(${clubIds.join(",")})`);
     }
 
-    const { data } = await sb
+    const { data, count, error } = await sb
       .from("athletes")
       .select(
-        "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)"
+        "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)",
+        { count: "exact" }
       )
       .or(orParts.join(","))
       .order("full_name", { ascending: true })
-      .limit(limit);
+      .range(from, to);
 
-    return (data || [])
+    if (error) {
+      return {
+        athletes: [],
+        totalCount: 0,
+        page: safePage,
+        pageSize: safeSize,
+        error: "Search is temporarily unavailable. Please try again in a moment.",
+      };
+    }
+
+    const athletes = (data || [])
       .map((a) => {
         const club = Array.isArray(a.schools_clubs)
           ? a.schools_clubs[0]
@@ -664,17 +731,36 @@ export async function searchAthletes(
         };
       })
       .filter((a) => !isTeamPlaceholderName(a.fullName, a.schoolName));
+
+    return {
+      athletes,
+      totalCount: count ?? athletes.length,
+      page: safePage,
+      pageSize: safeSize,
+      error: null,
+    };
   }
 
-  const { data } = await sb
+  const { data, count, error } = await sb
     .from("athletes")
     .select(
-      "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)"
+      "handle, full_name, chinese_name, schools_clubs(slug, name, org_type)",
+      { count: "exact" }
     )
     .order("full_name", { ascending: true })
-    .limit(limit * 2);
+    .range(from, to);
 
-  return (data || [])
+  if (error) {
+    return {
+      athletes: [],
+      totalCount: 0,
+      page: safePage,
+      pageSize: safeSize,
+      error: "Athlete directory is temporarily unavailable. Please try again.",
+    };
+  }
+
+  const athletes = (data || [])
     .map((a) => {
       const club = Array.isArray(a.schools_clubs)
         ? a.schools_clubs[0]
@@ -693,8 +779,15 @@ export async function searchAthletes(
         schoolType: formatOrgType(clubObj?.org_type),
       };
     })
-    .filter((a) => !isTeamPlaceholderName(a.fullName, a.schoolName))
-    .slice(0, limit);
+    .filter((a) => !isTeamPlaceholderName(a.fullName, a.schoolName));
+
+  return {
+    athletes,
+    totalCount: count ?? athletes.length,
+    page: safePage,
+    pageSize: safeSize,
+    error: null,
+  };
 }
 
 export async function getFeaturedAthletes(
@@ -702,6 +795,7 @@ export async function getFeaturedAthletes(
 ): Promise<AthleteCardSummary[]> {
   const sb = getPublicClient();
   if (!sb) {
+    if (!IS_DEMO_MODE) return [];
     return SAMPLE_ATHLETES.slice(0, count).map((a) => ({
       handle: a.handle,
       fullName: a.fullName,
@@ -717,75 +811,36 @@ export async function getFeaturedAthletes(
     }));
   }
 
-  const { data } = await sb
-    .from("results")
+  // Pull over-fetched candidates from complete SQL aggregate view, then filter out any team placeholders
+  const { data, error } = await sb
+    .from("v_athlete_medal_stats")
     .select(
-      "medal, final_score, athletes(handle, full_name, chinese_name, schools_clubs(slug, name, org_type)), events(disciplines(name, category))"
+      "handle, full_name, chinese_name, school_slug, school_name, school_org_type, gold, silver, bronze, best_score, top_discipline"
     )
-    .in("medal", ["gold", "silver", "bronze"])
-    .not("final_score", "is", null)
-    .order("final_score", { ascending: false })
-    .limit(120);
+    .gt("total_medals", 0)
+    .order("gold", { ascending: false })
+    .order("silver", { ascending: false })
+    .order("best_score", { ascending: false, nullsFirst: false })
+    .limit(count * 3);
 
-  const byHandle = new Map<string, AthleteCardSummary>();
-  for (const r of data || []) {
-    const ath = (Array.isArray(r.athletes) ? r.athletes[0] : r.athletes) as {
-      handle?: string;
-      full_name?: string;
-      chinese_name?: string | null;
-      schools_clubs?:
-        | { slug?: string; name?: string; org_type?: string }
-        | Array<{ slug?: string; name?: string; org_type?: string }>;
-    } | null;
-    const ev = (Array.isArray(r.events) ? r.events[0] : r.events) as {
-      disciplines?:
-        | { name?: string; category?: string }
-        | Array<{ name?: string; category?: string }>;
-    } | null;
-    const disc = ev
-      ? Array.isArray(ev.disciplines)
-        ? ev.disciplines[0]
-        : ev.disciplines
-      : null;
+  if (error || !data) return [];
 
-    if (!ath?.handle || !ath.full_name || disc?.category === "group") continue;
-    const club = ath.schools_clubs
-      ? Array.isArray(ath.schools_clubs)
-        ? ath.schools_clubs[0]
-        : ath.schools_clubs
-      : null;
-
-    const existing = byHandle.get(ath.handle) ?? {
-      handle: ath.handle,
-      fullName: ath.full_name,
-      chineseName: ath.chinese_name ?? null,
-      schoolSlug: club?.slug ?? null,
-      schoolName: club?.name ?? "Independent",
-      schoolType: formatOrgType(club?.org_type),
-      goldCount: 0,
-      silverCount: 0,
-      bronzeCount: 0,
-      bestScore: r.final_score ? Number(r.final_score).toFixed(3) : null,
-      topDiscipline: disc?.name ?? null,
-    };
-
-    if (r.medal === "gold") existing.goldCount = (existing.goldCount ?? 0) + 1;
-    else if (r.medal === "silver")
-      existing.silverCount = (existing.silverCount ?? 0) + 1;
-    else if (r.medal === "bronze")
-      existing.bronzeCount = (existing.bronzeCount ?? 0) + 1;
-
-    byHandle.set(ath.handle, existing);
-  }
-
-  return [...byHandle.values()]
-    .sort(
-      (a, b) =>
-        (b.goldCount ?? 0) - (a.goldCount ?? 0) ||
-        (b.silverCount ?? 0) - (a.silverCount ?? 0) ||
-        Number(b.bestScore ?? 0) - Number(a.bestScore ?? 0)
-    )
-    .slice(0, count);
+  return data
+    .filter((a) => !isTeamPlaceholderName(a.full_name, a.school_name))
+    .slice(0, count)
+    .map((a) => ({
+      handle: a.handle,
+      fullName: a.full_name,
+      chineseName: a.chinese_name ?? null,
+      schoolSlug: a.school_slug ?? null,
+      schoolName: a.school_name ?? "Independent",
+      schoolType: formatOrgType(a.school_org_type),
+      goldCount: Number(a.gold ?? 0),
+      silverCount: Number(a.silver ?? 0),
+      bronzeCount: Number(a.bronze ?? 0),
+      bestScore: a.best_score ? Number(a.best_score).toFixed(3) : null,
+      topDiscipline: a.top_discipline ?? null,
+    }));
 }
 
 export async function getAthleteProfile(
@@ -793,6 +848,7 @@ export async function getAthleteProfile(
 ): Promise<AthleteProfileDetail | null> {
   const sb = getPublicClient();
   if (!sb) {
+    if (!IS_DEMO_MODE) return null;
     const sample = SAMPLE_ATHLETES.find((a) => a.handle === handle);
     if (!sample) return null;
     return {
@@ -904,8 +960,11 @@ export async function getAthleteProfile(
     }
 
     const finalStr = r.final_score ? Number(r.final_score).toFixed(3) : "—";
+    const eventDate = ev.scheduled_date ?? comp?.start_date ?? `${year}-01-01`;
     history.push({
       year,
+      eventDate,
+      routineName: disc?.name ?? ev.name,
       competitionSlug: comp?.slug ?? "",
       competitionName: comp?.name ?? "Competition",
       eventSlug: ev.slug,
@@ -943,7 +1002,7 @@ export async function getAthleteProfile(
         const list = progBuckets.get(disc.family) ?? [];
         list.push({
           year,
-          dateKey: ev.scheduled_date ?? comp?.start_date ?? `${year}-01-01`,
+          dateKey: eventDate,
           score: numScore,
           routine: disc.name,
           tierRank: tier.rank,
@@ -954,7 +1013,13 @@ export async function getAthleteProfile(
     }
   }
 
-  history.sort((a, b) => b.year - a.year || (a.rank || 999) - (b.rank || 999));
+  // Sort strictly chronologically newest -> oldest (then rank ascending on same date)
+  history.sort(
+    (a, b) =>
+      (b.eventDate ?? `${b.year}-01-01`).localeCompare(
+        a.eventDate ?? `${a.year}-01-01`
+      ) || (a.rank || 999) - (b.rank || 999)
+  );
 
   const affiliations = [...affMap.values()]
     .map((x) => ({ ...x, years: [...x.years].sort((a, b) => a - b) }))
@@ -969,17 +1034,30 @@ export async function getAthleteProfile(
     const highestTierEntry = entries.reduce((acc, cur) =>
       cur.tierRank > acc.tierRank ? cur : acc
     );
+    const routineChanged = earliest.routine !== latest.routine;
+    // Only compute a numeric score delta across starts of the exact same routine
+    const sameRoutineEntries = entries.filter((e) => e.routine === latest.routine);
+    const sameRoutineDelta =
+      sameRoutineEntries.length >= 2
+        ? Number(
+            (
+              sameRoutineEntries[sameRoutineEntries.length - 1].score -
+              sameRoutineEntries[0].score
+            ).toFixed(3)
+          )
+        : null;
+
     disciplineProgressions.push({
       family,
       highestTier: highestTierEntry.tierLabel,
       bestScore: best.toFixed(3),
       latestScore: latest.score.toFixed(3),
-      delta:
-        entries.length >= 2
-          ? Number((latest.score - earliest.score).toFixed(3))
-          : null,
-      entriesCount: entries.length,
+      earliestScore: earliest.score.toFixed(3),
+      earliestRoutine: earliest.routine,
       latestRoutine: latest.routine,
+      routineChanged,
+      delta: sameRoutineDelta,
+      entriesCount: entries.length,
     });
   }
   disciplineProgressions.sort(
@@ -1007,12 +1085,13 @@ export async function getAthleteProfile(
   };
 }
 
-export async function getFeaturedAthlete(): Promise<AthleteProfileDetail> {
+export async function getFeaturedAthlete(): Promise<AthleteProfileDetail | null> {
   const featuredList = await getFeaturedAthletes(1);
   if (featuredList[0]) {
     const profile = await getAthleteProfile(featuredList[0].handle);
     if (profile) return profile;
   }
+  if (!IS_DEMO_MODE) return null;
   const s = SAMPLE_ATHLETES[0];
   return {
     ...s,
@@ -1037,10 +1116,9 @@ export async function getClubsDirectory(
     .order("name", { ascending: true })
     .limit(350);
 
-  if (query.trim()) {
-    req = req.or(
-      `name.ilike.%${query.trim()}%,chinese_name.ilike.%${query.trim()}%`
-    );
+  const sanitized = sanitizePostgrestPattern(query);
+  if (sanitized) {
+    req = req.or(`name.ilike.%${sanitized}%,chinese_name.ilike.%${sanitized}%`);
   }
   if (orgType && orgType !== "all") {
     req = req.eq("org_type", orgType);
@@ -1073,28 +1151,35 @@ export async function getClubProfile(
 
   if (!club) return null;
 
-  const [resQuery, coachQuery] = await Promise.all([
+  const [resQuery, coachQuery, tallyQuery] = await Promise.all([
     sb
       .from("results")
       .select(
         "id, rank, medal, final_score, athletes(handle, full_name, chinese_name, cohort_year), events(slug, name, division, disciplines(category), competitions(slug, name, year))"
       )
-      .eq("school_club_id", club.id),
+      .eq("school_club_id", club.id)
+      .limit(2500),
     sb
       .from("coach_squad_members")
       .select("coach_user_id, profiles(id, display_name)")
       .eq("school_club_id", club.id),
+    sb
+      .from("v_club_medal_tally")
+      .select("gold, silver, bronze")
+      .eq("club_id", club.id)
+      .maybeSingle(),
   ]);
 
-  const medals = { gold: 0, silver: 0, bronze: 0 };
+  const medals = {
+    gold: Number(tallyQuery.data?.gold ?? 0),
+    silver: Number(tallyQuery.data?.silver ?? 0),
+    bronze: Number(tallyQuery.data?.bronze ?? 0),
+  };
   const yearsSet = new Set<number>();
   const rosterMap = new Map<string, ClubRosterAthlete>();
   const groupResults: ClubGroupResult[] = [];
 
   for (const r of resQuery.data || []) {
-    if (r.medal === "gold") medals.gold++;
-    else if (r.medal === "silver") medals.silver++;
-    else if (r.medal === "bronze") medals.bronze++;
 
     const ath = (Array.isArray(r.athletes) ? r.athletes[0] : r.athletes) as {
       handle?: string;

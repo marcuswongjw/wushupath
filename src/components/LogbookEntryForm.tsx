@@ -32,7 +32,7 @@ export function LogbookEntryForm({
   const [videoUrl, setVideoUrl] = useState("");
   const [nanduText, setNanduText] = useState("");
   const [notes, setNotes] = useState("");
-  const [shareToggle, setShareToggle] = useState(true);
+  const [shareToggle, setShareToggle] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,23 +254,37 @@ export function LogbookEntryForm({
       </div>
 
       {error ? (
-        <p className="mt-2 text-xs font-medium text-[var(--wp-color-error)]">
+        <p
+          role="alert"
+          className="mt-2 text-xs font-medium text-[var(--wp-color-error)]"
+        >
           {error}
         </p>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--wp-color-ink)]">
-          <input
-            type="checkbox"
-            checked={shareToggle}
-            onChange={(e) => setShareToggle(e.target.checked)}
-            className="h-4 w-4 rounded border-[var(--wp-color-grey)] accent-[var(--wp-color-jade)]"
-          />
-          {mode === "parent"
-            ? "Share this log with linked coaches"
-            : "Share this debrief with athlete & parents (uncheck for coach-only)"}
-        </label>
+        <div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--wp-color-ink)]">
+            <input
+              type="checkbox"
+              checked={shareToggle}
+              onChange={(e) => setShareToggle(e.target.checked)}
+              className="h-4 w-4 rounded border-[var(--wp-color-grey)] accent-[var(--wp-color-jade)]"
+            />
+            {mode === "parent"
+              ? "Share this log with linked coaches"
+              : "Share this debrief with athlete & parents"}
+          </label>
+          <p className="mt-1 text-[11px] text-[var(--wp-color-slate)]">
+            {mode === "parent"
+              ? shareToggle
+                ? "Visible to: You, linked parents/athlete, and approved coaches."
+                : "Visible to: Family only (private from coaches)."
+              : shareToggle
+                ? "Visible to: You, approved parents, and the claimed athlete."
+                : "Visible to: Only you (strictly coach-only)."}
+          </p>
+        </div>
 
         <button
           type="submit"

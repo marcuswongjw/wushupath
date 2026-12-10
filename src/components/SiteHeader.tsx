@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthControls } from "./AuthControls";
+import { MobileNavMenu } from "./MobileNavMenu";
 
 export function SiteHeader() {
   return (
@@ -36,7 +37,10 @@ export function SiteHeader() {
         </Link>
 
         {/* Primary Navigation */}
-        <nav className="hidden items-center gap-6 text-sm font-medium text-[var(--wp-color-slate)] md:flex">
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-6 text-sm font-medium text-[var(--wp-color-slate)] md:flex"
+        >
           <Link
             href="/competitions"
             className="transition-colors hover:text-[var(--wp-color-ink)]"
@@ -69,9 +73,10 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        {/* Auth / Workspace CTA */}
-        <div className="flex items-center gap-3">
+        {/* Auth / Workspace CTA + Mobile Menu */}
+        <div className="flex items-center gap-2.5">
           <AuthControls />
+          <MobileNavMenu />
         </div>
       </div>
     </header>

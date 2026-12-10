@@ -362,7 +362,18 @@ export default async function CoachWorkspacePage({
                         ) : null}
                       </td>
                       <td className="py-3 text-right text-xs text-[var(--wp-color-slate)]">
-                        {bench?.podiumAvg ? bench.podiumAvg.toFixed(3) : "—"}
+                        {bench?.podiumAvg ? (
+                          <>
+                            <span className="font-semibold text-[var(--wp-color-ink)]">
+                              {bench.podiumAvg.toFixed(3)}
+                            </span>
+                            <span className="block text-[11px] text-[var(--wp-color-slate)]">
+                              n={bench.sampleSize} (2025–26)
+                            </span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right text-xs font-semibold">
                         {gap !== null ? (

@@ -21,11 +21,13 @@ export default async function HomePage() {
     ]);
 
   const recent = competitions.slice(0, 3);
-  const initials = featured.fullName
-    .split(" ")
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("");
+  const initials = featured
+    ? featured.fullName
+        .split(" ")
+        .slice(0, 2)
+        .map((p) => p[0])
+        .join("")
+    : "WP";
 
   return (
     <div>
@@ -81,53 +83,65 @@ export default async function HomePage() {
           </div>
 
           {/* Featured profile card */}
-          <Link
-            href={`/athletes/${featured.handle}`}
-            className="group self-center rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] p-6 shadow-[var(--wp-shadow-md)] transition-transform hover:-translate-y-0.5"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--wp-color-ink)] font-display text-sm font-bold text-white">
-                {initials}
-              </div>
-              <div>
-                <p className="font-semibold text-[var(--wp-color-ink)]">
-                  {featured.fullName}{" "}
-                  {featured.chineseName ? (
-                    <span className="font-normal text-[var(--wp-color-slate)]">
-                      {featured.chineseName}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="text-xs text-[var(--wp-color-slate)]">
-                  {featured.schoolName}
-                </p>
-              </div>
-            </div>
-            <div className="mt-5 space-y-2.5">
-              {featured.personalBests.slice(0, 3).map((pb) => (
-                <div
-                  key={pb.discipline}
-                  className="flex items-center justify-between rounded-lg bg-[var(--wp-color-card)] px-3 py-2.5"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-[var(--wp-color-ink)]">
-                      {pb.discipline}
-                    </p>
-                    <p className="text-xs text-[var(--wp-color-slate)]">
-                      {pb.chineseName ? `${pb.chineseName} · ` : ""}
-                      {pb.competition}
-                    </p>
-                  </div>
-                  <span className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-vermilion)]">
-                    {pb.score}
-                  </span>
+          {featured ? (
+            <Link
+              href={`/athletes/${featured.handle}`}
+              className="group self-center rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] p-6 shadow-[var(--wp-shadow-md)] transition-transform hover:-translate-y-0.5"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--wp-color-ink)] font-display text-sm font-bold text-white">
+                  {initials}
                 </div>
-              ))}
+                <div>
+                  <p className="font-semibold text-[var(--wp-color-ink)]">
+                    {featured.fullName}{" "}
+                    {featured.chineseName ? (
+                      <span className="font-normal text-[var(--wp-color-slate)]">
+                        {featured.chineseName}
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="text-xs text-[var(--wp-color-slate)]">
+                    {featured.schoolName}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 space-y-2.5">
+                {featured.personalBests.slice(0, 3).map((pb) => (
+                  <div
+                    key={pb.discipline}
+                    className="flex items-center justify-between rounded-lg bg-[var(--wp-color-card)] px-3 py-2.5"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-[var(--wp-color-ink)]">
+                        {pb.discipline}
+                      </p>
+                      <p className="text-xs text-[var(--wp-color-slate)]">
+                        {pb.chineseName ? `${pb.chineseName} · ` : ""}
+                        {pb.competition}
+                      </p>
+                    </div>
+                    <span className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-vermilion)]">
+                      {pb.score}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs font-semibold text-[var(--wp-color-jade)] group-hover:underline">
+                Explore athlete profile →
+              </p>
+            </Link>
+          ) : (
+            <div className="self-center rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] p-6 text-sm text-[var(--wp-color-slate)]">
+              Featured athlete profile is currently unavailable.{" "}
+              <Link
+                href="/athletes"
+                className="font-semibold text-[var(--wp-color-jade)] underline"
+              >
+                Browse athlete directory →
+              </Link>
             </div>
-            <p className="mt-4 text-xs font-semibold text-[var(--wp-color-jade)] group-hover:underline">
-              Explore athlete profile →
-            </p>
-          </Link>
+          )}
         </div>
       </section>
 

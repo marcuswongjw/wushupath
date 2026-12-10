@@ -52,6 +52,36 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
     }
   }
 
+  async function handleResetPassword() {
+    setError(null);
+    setMessage(null);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError("Enter your email address above first, then click Forgot password.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase.auth.resetPasswordForEmail(
+        trimmedEmail,
+        {
+          redirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        }
+      );
+      if (err) throw err;
+      setMessage(
+        "Password reset link sent! Check your inbox to choose a new password."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not send reset email"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleGoogle() {
     setError(null);
     setLoading(true);
@@ -107,13 +137,20 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-lg border border-[var(--wp-color-error)]/30 bg-[var(--wp-color-vermilion-mist)]/60 p-3 text-xs text-[var(--wp-color-error)]">
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-[var(--wp-color-error)]/30 bg-[var(--wp-color-vermilion-mist)]/60 p-3 text-xs text-[var(--wp-color-error)]"
+        >
           {error}
         </div>
       ) : null}
 
       {message ? (
-        <div className="mt-4 rounded-lg border border-[var(--wp-color-jade)]/30 bg-[var(--wp-color-jade-mist)]/60 p-3 text-xs text-[var(--wp-color-jade-deep)]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-lg border border-[var(--wp-color-jade)]/30 bg-[var(--wp-color-jade-mist)]/60 p-3 text-xs text-[var(--wp-color-jade-deep)]"
+        >
           {message}
         </div>
       ) : null}
@@ -130,6 +167,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
             <input
               id="fullName"
               type="text"
+              autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. Tan Wei Ming"
@@ -149,6 +187,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
           <input
             id="email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="athlete@example.sg"
@@ -158,15 +197,28 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
         </div>
 
         <div>
-          <label
-            htmlFor="password"
-            className="block text-xs font-semibold text-[var(--wp-color-ink)]"
-          >
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="password"
+              className="block text-xs font-semibold text-[var(--wp-color-ink)]"
+            >
+              Password
+            </label>
+            {mode === "signin" ? (
+              <button
+                type="button"
+                onClick={handleResetPassword}
+                disabled={loading}
+                className="text-xs font-medium text-[var(--wp-color-jade)] hover:underline disabled:opacity-60"
+              >
+                Forgot password?
+              </button>
+            ) : null}
+          </div>
           <input
             id="password"
             type="password"
+            autoComplete={mode === "signin" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Minimum 6 characters"
