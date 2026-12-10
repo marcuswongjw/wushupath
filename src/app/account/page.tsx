@@ -44,6 +44,37 @@ export default async function AccountPage() {
         {profile?.role ? ` · ${profile.role}` : ""}
       </p>
 
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/parent"
+          className="rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)] transition-colors hover:border-[var(--wp-color-vermilion)]/40"
+        >
+          <p className="text-xs font-semibold text-[var(--wp-color-jade)]">
+            Family Workspace
+          </p>
+          <p className="mt-0.5 font-bold text-[var(--wp-color-ink)]">
+            Parent &amp; Children Dashboard →
+          </p>
+          <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
+            Linked children, routine logbook &amp; shared coach notes.
+          </p>
+        </Link>
+        <Link
+          href="/coach"
+          className="rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)] transition-colors hover:border-[var(--wp-color-vermilion)]/40"
+        >
+          <p className="text-xs font-semibold text-[var(--wp-color-jade)]">
+            Squad Workspace
+          </p>
+          <p className="mt-0.5 font-bold text-[var(--wp-color-ink)]">
+            Coach &amp; CCA Dashboard →
+          </p>
+          <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
+            Squad roster, podium benchmarks &amp; athlete debriefs.
+          </p>
+        </Link>
+      </div>
+
       {profile?.role === "superadmin" ? (
         <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] border-l-4 border-l-[var(--wp-color-vermilion)] bg-[var(--wp-color-card)] px-5 py-4 shadow-[var(--wp-shadow-sm)] sm:flex-row sm:items-center">
           <div>

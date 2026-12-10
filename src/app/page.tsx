@@ -311,16 +311,16 @@ export default async function HomePage() {
             {
               t: "For parents",
               s: "Private workspace",
-              d: "Competition schedules, weapon & uniform checklists, music submissions and coach notes in one view.",
-              cta: "Explore parent tools",
-              href: "/login",
+              d: "My Children overview, age-group eligibility, routine & Nandu logbooks, and shared coach notes in one view.",
+              cta: "Open parent workspace",
+              href: "/parent",
             },
             {
               t: "For coaches",
               s: "Private workspace",
-              d: "School CCA or academy squad by division, readiness vs. podium benchmarks and debrief notes.",
-              cta: "Explore coach tools",
-              href: "/login",
+              d: "School CCA or academy squad roster, live podium score benchmarks, and private or family-shared debrief notes.",
+              cta: "Open coach workspace",
+              href: "/coach",
             },
           ].map((r) => (
             <Link
