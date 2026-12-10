@@ -17,12 +17,28 @@ export interface AdminClaimItem {
   requesterEmail: string;
 }
 
-export function AdminClaimsQueue({ claims }: { claims: AdminClaimItem[] }) {
+export function AdminClaimsQueue({
+  claims,
+  mode = "pending",
+}: {
+  claims: AdminClaimItem[];
+  mode?: "pending" | "reviewed";
+}) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleAction(id: string, action: "approve" | "reject") {
+    if (
+      mode === "reviewed" &&
+      action === "reject" &&
+      !window.confirm(
+        "Revoke this approved claim? This will also remove the linked ownership, parent connection, or coach squad access."
+      )
+    ) {
+      return;
+    }
+
     setError(null);
     setBusyId(id);
     try {
@@ -44,7 +60,9 @@ export function AdminClaimsQueue({ claims }: { claims: AdminClaimItem[] }) {
   if (claims.length === 0) {
     return (
       <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-6 text-sm text-[var(--wp-color-slate)]">
-        No pending profile claims right now.
+        {mode === "pending"
+          ? "No pending profile claims right now."
+          : "No reviewed claims yet."}
       </div>
     );
   }
@@ -52,7 +70,10 @@ export function AdminClaimsQueue({ claims }: { claims: AdminClaimItem[] }) {
   return (
     <div className="mt-3 space-y-3">
       {error ? (
-        <div className="rounded-lg border border-[var(--wp-color-error)]/30 bg-[var(--wp-color-vermilion-mist)]/60 p-3 text-xs font-medium text-[var(--wp-color-error)]">
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--wp-color-error)]/30 bg-[var(--wp-color-vermilion-mist)]/60 p-3 text-xs font-medium text-[var(--wp-color-error)]"
+        >
           {error}
         </div>
       ) : null}
@@ -76,6 +97,17 @@ export function AdminClaimsQueue({ claims }: { claims: AdminClaimItem[] }) {
                   <span className="rounded-md bg-[var(--wp-color-canvas)] px-2 py-0.5 text-xs font-semibold capitalize text-[var(--wp-color-ink)]">
                     {c.relationship}
                   </span>
+                  {mode === "reviewed" ? (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                        c.status === "approved"
+                          ? "bg-[var(--wp-color-jade-mist)] text-[var(--wp-color-jade-deep)]"
+                          : "bg-[var(--wp-color-vermilion-mist)] text-[var(--wp-color-vermilion-deep)]"
+                      }`}
+                    >
+                      {c.status}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
                   Requested by <strong>{c.requesterName}</strong> (
@@ -96,22 +128,44 @@ export function AdminClaimsQueue({ claims }: { claims: AdminClaimItem[] }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => handleAction(c.id, "reject")}
-                  className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--wp-color-slate)] transition-colors hover:border-[var(--wp-color-error)]/40 hover:text-[var(--wp-color-error)] disabled:opacity-50"
-                >
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => handleAction(c.id, "approve")}
-                  className="rounded-lg bg-[var(--wp-color-jade)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-jade-deep)] disabled:opacity-50"
-                >
-                  {isBusy ? "Saving…" : "Approve & unlock"}
-                </button>
+                {mode === "pending" ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleAction(c.id, "reject")}
+                      className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--wp-color-slate)] transition-colors hover:border-[var(--wp-color-error)]/40 hover:text-[var(--wp-color-error)] disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleAction(c.id, "approve")}
+                      className="rounded-lg bg-[var(--wp-color-jade)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-jade-deep)] disabled:opacity-50"
+                    >
+                      {isBusy ? "Saving…" : "Approve & unlock"}
+                    </button>
+                  </>
+                ) : c.status === "approved" ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleAction(c.id, "reject")}
+                    className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-error)] transition-colors hover:border-[var(--wp-color-error)]/40 disabled:opacity-50"
+                  >
+                    {isBusy ? "Revoking…" : "Revoke link"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleAction(c.id, "approve")}
+                    className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-jade)] transition-colors hover:border-[var(--wp-color-jade)]/40 disabled:opacity-50"
+                  >
+                    {isBusy ? "Approving…" : "Approve"}
+                  </button>
+                )}
               </div>
             </li>
           );

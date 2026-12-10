@@ -6,12 +6,30 @@ import {
   AdminClaimsQueue,
   type AdminClaimItem,
 } from "@/components/AdminClaimsQueue";
+import {
+  AdminLinksManager,
+  type AdminCoachLink,
+  type AdminParentLink,
+  type AdminSelfLink,
+  type ClubOption,
+} from "@/components/AdminLinksManager";
+import {
+  AdminUsersManager,
+  type AdminUserItem,
+} from "@/components/AdminUsersManager";
+import { AdminAthletesManager } from "@/components/AdminAthletesManager";
 
 export const metadata = {
   title: "Admin Workspace — WushuPath",
 };
 
-export default async function AdminPage() {
+type AdminTab = "claims" | "links" | "users" | "athletes";
+
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -31,53 +49,242 @@ export default async function AdminPage() {
     redirect("/");
   }
 
+  const { tab: rawTab } = await searchParams;
+  const activeTab: AdminTab =
+    rawTab === "links" || rawTab === "users" || rawTab === "athletes"
+      ? rawTab
+      : "claims";
+
   const admin = createAdminClient();
-  const [claimsRes, countsRes] = await Promise.all([
+
+  // Always fetch lightweight overview counts
+  const [
+    pendingCountRes,
+    usersCountRes,
+    familyCountRes,
+    coachCountRes,
+    selfClaimedCountRes,
+    totalAthletesRes,
+  ] = await Promise.all([
     admin
+      .from("profile_claims")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+    admin.from("profiles").select("id", { count: "exact", head: true }),
+    admin
+      .from("family_connections")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "approved"),
+    admin
+      .from("coach_squad_members")
+      .select("id", { count: "exact", head: true }),
+    admin
+      .from("athletes")
+      .select("id", { count: "exact", head: true })
+      .not("claimed_by_user_id", "is", null),
+    admin.from("athletes").select("id", { count: "exact", head: true }),
+  ]);
+
+  const pendingCount = pendingCountRes.count ?? 0;
+  const usersCount = usersCountRes.count ?? 0;
+  const totalActiveLinks =
+    (familyCountRes.count ?? 0) +
+    (coachCountRes.count ?? 0) +
+    (selfClaimedCountRes.count ?? 0);
+  const totalAthletes = totalAthletesRes.count ?? 0;
+
+  // Fetch tab-specific data
+  let pendingClaims: AdminClaimItem[] = [];
+  let reviewedClaims: AdminClaimItem[] = [];
+  let selfLinks: AdminSelfLink[] = [];
+  let parentLinks: AdminParentLink[] = [];
+  let coachLinks: AdminCoachLink[] = [];
+  let clubs: ClubOption[] = [];
+  let userItems: AdminUserItem[] = [];
+
+  if (activeTab === "claims") {
+    const { data: claimsData } = await admin
       .from("profile_claims")
       .select(
         "id, relationship, verification_note, status, created_at, reviewed_at, athletes(handle, full_name), requester:profiles!profile_claims_requester_user_id_profiles_id_fk(display_name, email)"
       )
       .order("created_at", { ascending: false })
-      .limit(100),
-    Promise.all([
-      admin.from("athletes").select("id", { count: "exact", head: true }),
+      .limit(100);
+
+    const allClaims: AdminClaimItem[] = (claimsData || []).map((row) => {
+      const ath = (
+        Array.isArray(row.athletes) ? row.athletes[0] : row.athletes
+      ) as { handle?: string; full_name?: string } | null;
+      const req = (
+        Array.isArray(row.requester) ? row.requester[0] : row.requester
+      ) as { display_name?: string; email?: string } | null;
+
+      return {
+        id: row.id,
+        relationship: row.relationship,
+        verificationNote: row.verification_note,
+        status: row.status as "pending" | "approved" | "rejected",
+        createdAt: row.created_at,
+        reviewedAt: row.reviewed_at,
+        athleteHandle: ath?.handle ?? "",
+        athleteName: ath?.full_name ?? "Unknown athlete",
+        requesterName: req?.display_name ?? "User",
+        requesterEmail: req?.email ?? "",
+      };
+    });
+
+    pendingClaims = allClaims.filter((c) => c.status === "pending");
+    reviewedClaims = allClaims.filter((c) => c.status !== "pending");
+  }
+
+  if (activeTab === "links" || activeTab === "athletes") {
+    const { data: clubRows } = await admin
+      .from("schools_clubs")
+      .select("id, name")
+      .order("name", { ascending: true })
+      .limit(400);
+    clubs = (clubRows || []).map((c) => ({ id: c.id, name: c.name }));
+  }
+
+  if (activeTab === "links") {
+    const [selfRes, famRes, coachRes] = await Promise.all([
       admin
         .from("athletes")
-        .select("id", { count: "exact", head: true })
-        .not("claimed_by_user_id", "is", null),
-      admin.from("results").select("id", { count: "exact", head: true }),
-    ]),
-  ]);
+        .select(
+          "id, handle, full_name, claimed_by_user_id, owner:profiles!athletes_claimed_by_user_id_profiles_id_fk(display_name, email)"
+        )
+        .not("claimed_by_user_id", "is", null)
+        .order("full_name", { ascending: true })
+        .limit(200),
+      admin
+        .from("family_connections")
+        .select(
+          "id, status, created_at, athletes(handle, full_name), parent:profiles!family_connections_parent_user_id_profiles_id_fk(display_name, email)"
+        )
+        .order("created_at", { ascending: false })
+        .limit(200),
+      admin
+        .from("coach_squad_members")
+        .select(
+          "id, created_at, school_club_id, athletes(handle, full_name), coach:profiles!coach_squad_members_coach_user_id_profiles_id_fk(display_name, email), schools_clubs(id, name)"
+        )
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
 
-  const allClaims: AdminClaimItem[] = (claimsRes.data || []).map((row) => {
-    const ath = (Array.isArray(row.athletes) ? row.athletes[0] : row.athletes) as {
-      handle?: string;
-      full_name?: string;
-    } | null;
-    const req = (
-      Array.isArray(row.requester) ? row.requester[0] : row.requester
-    ) as { display_name?: string; email?: string } | null;
+    selfLinks = (selfRes.data || []).map((row) => {
+      const owner = (
+        Array.isArray(row.owner) ? row.owner[0] : row.owner
+      ) as { display_name?: string; email?: string } | null;
+      return {
+        athleteId: row.id,
+        athleteHandle: row.handle,
+        athleteName: row.full_name,
+        userId: row.claimed_by_user_id ?? "",
+        userName: owner?.display_name ?? "User",
+        userEmail: owner?.email ?? "",
+      };
+    });
 
-    return {
-      id: row.id,
-      relationship: row.relationship,
-      verificationNote: row.verification_note,
-      status: row.status as "pending" | "approved" | "rejected",
-      createdAt: row.created_at,
-      reviewedAt: row.reviewed_at,
-      athleteHandle: ath?.handle ?? "",
-      athleteName: ath?.full_name ?? "Unknown athlete",
-      requesterName: req?.display_name ?? "User",
-      requesterEmail: req?.email ?? "",
-    };
-  });
+    parentLinks = (famRes.data || []).map((row) => {
+      const ath = (
+        Array.isArray(row.athletes) ? row.athletes[0] : row.athletes
+      ) as { handle?: string; full_name?: string } | null;
+      const parent = (
+        Array.isArray(row.parent) ? row.parent[0] : row.parent
+      ) as { display_name?: string; email?: string } | null;
+      return {
+        id: row.id,
+        status: row.status,
+        createdAt: row.created_at,
+        athleteHandle: ath?.handle ?? "",
+        athleteName: ath?.full_name ?? "Unknown athlete",
+        parentName: parent?.display_name ?? "Parent",
+        parentEmail: parent?.email ?? "",
+      };
+    });
 
-  const pending = allClaims.filter((c) => c.status === "pending");
-  const reviewed = allClaims.filter((c) => c.status !== "pending");
-  const totalAthletes = countsRes[0].count ?? 0;
-  const claimedAthletes = countsRes[1].count ?? 0;
-  const totalResults = countsRes[2].count ?? 0;
+    coachLinks = (coachRes.data || []).map((row) => {
+      const ath = (
+        Array.isArray(row.athletes) ? row.athletes[0] : row.athletes
+      ) as { handle?: string; full_name?: string } | null;
+      const coach = (
+        Array.isArray(row.coach) ? row.coach[0] : row.coach
+      ) as { display_name?: string; email?: string } | null;
+      const club = (
+        Array.isArray(row.schools_clubs)
+          ? row.schools_clubs[0]
+          : row.schools_clubs
+      ) as { id?: string; name?: string } | null;
+      return {
+        id: row.id,
+        createdAt: row.created_at,
+        athleteHandle: ath?.handle ?? "",
+        athleteName: ath?.full_name ?? "Unknown athlete",
+        coachName: coach?.display_name ?? "Coach",
+        coachEmail: coach?.email ?? "",
+        schoolClubId: row.school_club_id ?? null,
+        schoolClubName: club?.name ?? null,
+      };
+    });
+  }
+
+  if (activeTab === "users") {
+    const [profilesRes, allClaimsRes, allFamRes, allCoachRes] =
+      await Promise.all([
+        admin
+          .from("profiles")
+          .select("id, email, display_name, role, created_at")
+          .order("created_at", { ascending: false })
+          .limit(300),
+        admin.from("profile_claims").select("requester_user_id"),
+        admin
+          .from("family_connections")
+          .select("parent_user_id")
+          .eq("status", "approved"),
+        admin.from("coach_squad_members").select("coach_user_id"),
+      ]);
+
+    const claimsByUser = new Map<string, number>();
+    for (const r of allClaimsRes.data || []) {
+      claimsByUser.set(
+        r.requester_user_id,
+        (claimsByUser.get(r.requester_user_id) ?? 0) + 1
+      );
+    }
+    const famByUser = new Map<string, number>();
+    for (const r of allFamRes.data || []) {
+      famByUser.set(
+        r.parent_user_id,
+        (famByUser.get(r.parent_user_id) ?? 0) + 1
+      );
+    }
+    const coachByUser = new Map<string, number>();
+    for (const r of allCoachRes.data || []) {
+      coachByUser.set(
+        r.coach_user_id,
+        (coachByUser.get(r.coach_user_id) ?? 0) + 1
+      );
+    }
+
+    userItems = (profilesRes.data || []).map((p) => ({
+      id: p.id,
+      email: p.email,
+      displayName: p.display_name || p.email,
+      role: p.role as AdminUserItem["role"],
+      createdAt: p.created_at,
+      claimsCount: claimsByUser.get(p.id) ?? 0,
+      childrenCount: famByUser.get(p.id) ?? 0,
+      squadCount: coachByUser.get(p.id) ?? 0,
+    }));
+  }
+
+  const tabs: Array<{ id: AdminTab; label: string; badge?: number }> = [
+    { id: "claims", label: "Profile Claims", badge: pendingCount },
+    { id: "links", label: "Linked Accounts", badge: totalActiveLinks },
+    { id: "users", label: "Users & Roles", badge: usersCount },
+    { id: "athletes", label: "Athletes & Merge" },
+  ];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -87,29 +294,41 @@ export default async function AdminPage() {
             Admin Workspace · Superadmin
           </p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--wp-color-ink)]">
-            Profile Claims &amp; Review
+            WushuPath Operations
           </h1>
           <p className="mt-1 text-sm text-[var(--wp-color-slate)]">
-            Signed in as {callerProfile.display_name || user.email}. Approving a
-            claim unlocks profile ownership, family links, or coach squad
-            membership.
+            Signed in as {callerProfile.display_name || user.email}. Superadmin
+            tools are scoped exclusively to{" "}
+            <code className="text-xs">/admin</code>.
           </p>
         </div>
         <Link
-          href="/account"
+          href="/"
           className="rounded-lg border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] px-3.5 py-2 text-xs font-semibold text-[var(--wp-color-ink)] hover:bg-white"
         >
-          ← Back to account
+          ← Back to public site
         </Link>
       </div>
 
       {/* Overview counters */}
       <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ["Pending claims", String(pending.length), "text-[var(--wp-color-vermilion)]"],
-          ["Claimed profiles", String(claimedAthletes), "text-[var(--wp-color-jade)]"],
-          ["Total athletes", totalAthletes.toLocaleString(), "text-[var(--wp-color-ink)]"],
-          ["Total results", totalResults.toLocaleString(), "text-[var(--wp-color-ink)]"],
+          [
+            "Pending claims",
+            String(pendingCount),
+            "text-[var(--wp-color-vermilion)]",
+          ],
+          [
+            "Active links",
+            String(totalActiveLinks),
+            "text-[var(--wp-color-jade)]",
+          ],
+          ["Registered users", String(usersCount), "text-[var(--wp-color-ink)]"],
+          [
+            "Total athletes",
+            totalAthletes.toLocaleString(),
+            "text-[var(--wp-color-ink)]",
+          ],
         ].map(([label, val, cls]) => (
           <div
             key={label}
@@ -125,55 +344,75 @@ export default async function AdminPage() {
         ))}
       </dl>
 
-      {/* Pending queue */}
-      <section className="mt-8">
-        <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-          Pending review ({pending.length})
-        </h2>
-        <AdminClaimsQueue claims={pending} />
-      </section>
-
-      {/* Recent decisions */}
-      <section className="mt-10">
-        <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-          Recent decisions ({reviewed.length})
-        </h2>
-        {reviewed.length === 0 ? (
-          <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-5 text-sm text-[var(--wp-color-slate)]">
-            No reviewed claims yet.
-          </div>
-        ) : (
-          <ul className="mt-3 divide-y divide-[var(--wp-color-veil)] overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
-            {reviewed.map((c) => (
-              <li
-                key={c.id}
-                className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <Link
-                    href={`/athletes/${c.athleteHandle}`}
-                    className="font-semibold text-[var(--wp-color-ink)] hover:underline"
-                  >
-                    {c.athleteName}
-                  </Link>
-                  <span className="ml-2 text-xs text-[var(--wp-color-slate)]">
-                    ({c.relationship}) · {c.requesterName} ({c.requesterEmail})
-                  </span>
-                </div>
+      {/* Admin navigation tabs */}
+      <nav
+        aria-label="Admin sections"
+        className="mt-8 flex flex-wrap gap-2 border-b border-[var(--wp-color-veil)] pb-3"
+      >
+        {tabs.map((t) => {
+          const isActive = activeTab === t.id;
+          return (
+            <Link
+              key={t.id}
+              href={t.id === "claims" ? "/admin" : `/admin?tab=${t.id}`}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                isActive
+                  ? "bg-[var(--wp-color-ink)] text-white"
+                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] text-[var(--wp-color-ink)] hover:border-[var(--wp-color-vermilion)]/40"
+              }`}
+            >
+              <span>{t.label}</span>
+              {t.badge !== undefined ? (
                 <span
-                  className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                    c.status === "approved"
-                      ? "bg-[var(--wp-color-jade-mist)] text-[var(--wp-color-jade-deep)]"
-                      : "bg-[var(--wp-color-vermilion-mist)] text-[var(--wp-color-vermilion-deep)]"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)]"
                   }`}
                 >
-                  {c.status}
+                  {t.badge}
                 </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Active tab body */}
+      {activeTab === "claims" ? (
+        <>
+          <section className="mt-6">
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Pending review ({pendingClaims.length})
+            </h2>
+            <AdminClaimsQueue claims={pendingClaims} mode="pending" />
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Recent decisions ({reviewedClaims.length})
+            </h2>
+            <AdminClaimsQueue claims={reviewedClaims} mode="reviewed" />
+          </section>
+        </>
+      ) : null}
+
+      {activeTab === "links" ? (
+        <AdminLinksManager
+          selfLinks={selfLinks}
+          parentLinks={parentLinks}
+          coachLinks={coachLinks}
+          clubs={clubs}
+        />
+      ) : null}
+
+      {activeTab === "users" ? (
+        <AdminUsersManager users={userItems} currentUserId={user.id} />
+      ) : null}
+
+      {activeTab === "athletes" ? (
+        <AdminAthletesManager clubs={clubs} />
+      ) : null}
     </div>
   );
 }
