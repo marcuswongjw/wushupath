@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { formatYearSpan, getAthleteProfile } from "@/lib/data";
 import { RankBadge } from "@/components/ui";
 import { CopyProfileLink } from "@/components/CopyProfileLink";
+import { ClaimProfileCard } from "@/components/ClaimProfileCard";
 
 export const revalidate = 60;
 
@@ -201,28 +202,9 @@ export default async function AthleteProfilePage({
         </dl>
       </header>
 
-      {/* Brand-aligned Claim Profile Card (Warm Paper + Ink + Vermilion Seal Accent) */}
+      {/* Interactive Claim Profile Card */}
       {!a.claimed ? (
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] border-l-4 border-l-[var(--wp-color-vermilion)] bg-[var(--wp-color-card)] px-5 py-4 shadow-[var(--wp-shadow-sm)] sm:flex-row sm:items-center">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--wp-color-vermilion)]">
-              Athlete &amp; Family Workspace
-            </p>
-            <p className="mt-0.5 text-sm font-bold text-[var(--wp-color-ink)]">
-              Is this your profile or your child&apos;s?
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--wp-color-slate)]">
-              Claim this record to verify your details, track routine &amp;
-              Nandu milestones privately, and share notes with coaches.
-            </p>
-          </div>
-          <Link
-            href="/login"
-            className="shrink-0 rounded-lg bg-[var(--wp-color-ink)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-vermilion)]"
-          >
-            Claim profile →
-          </Link>
-        </div>
+        <ClaimProfileCard handle={a.handle} athleteName={a.fullName} />
       ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.55fr]">

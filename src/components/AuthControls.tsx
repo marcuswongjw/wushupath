@@ -27,9 +27,12 @@ export function AuthControls() {
   if (email) {
     return (
       <div className="flex items-center gap-2.5">
-        <span className="hidden max-w-[160px] truncate text-xs font-medium text-[var(--wp-color-slate)] sm:inline">
+        <Link
+          href="/account"
+          className="hidden max-w-[160px] truncate text-xs font-semibold text-[var(--wp-color-ink)] hover:text-[var(--wp-color-vermilion)] sm:inline"
+        >
           {email}
-        </span>
+        </Link>
         <form action="/auth/signout" method="post">
           <button
             type="submit"

@@ -5,7 +5,12 @@ export const metadata = {
   title: "Log in or sign up — WushuPath",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
   return (
     <div className="mx-auto max-w-md px-4 py-14 sm:px-6">
       <div className="rounded-[var(--wp-radius-xl)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-7 shadow-[var(--wp-shadow-md)]">
@@ -20,7 +25,7 @@ export default function LoginPage() {
           access parent and coach workspaces.
         </p>
 
-        <LoginForm />
+        <LoginForm nextPath={next || "/"} />
 
         <p className="mt-6 text-center text-xs text-[var(--wp-color-slate)]">
           Just browsing results?{" "}

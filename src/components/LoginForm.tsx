@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-export function LoginForm() {
+export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   const router = useRouter();
+  const safeNext = nextPath.startsWith("/") ? nextPath : "/";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +29,7 @@ export function LoginForm() {
           password,
         });
         if (err) throw err;
-        router.push("/");
+        router.push(safeNext);
         router.refresh();
       } else {
         const { error: err } = await supabase.auth.signUp({
@@ -36,7 +37,7 @@ export function LoginForm() {
           password,
           options: {
             data: { full_name: fullName.trim() || undefined },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
           },
         });
         if (err) throw err;
@@ -59,7 +60,7 @@ export function LoginForm() {
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         },
       });
       if (err) throw err;
