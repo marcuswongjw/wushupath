@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatYearSpan, getClubProfile } from "@/lib/data";
+import { RankBadge } from "@/components/ui";
 
 export const revalidate = 60;
 
@@ -22,6 +23,10 @@ export default async function ClubProfilePage({
   const filteredAthletes = activeYear
     ? club.athletes.filter((a) => a.years.includes(activeYear))
     : club.athletes;
+
+  const filteredGroupResults = activeYear
+    ? club.groupResults.filter((g) => g.year === activeYear)
+    : club.groupResults;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -91,9 +96,10 @@ export default async function ClubProfilePage({
           </div>
         </div>
 
-        <dl className="grid grid-cols-3 divide-x divide-[var(--wp-color-veil)] border-t border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70">
+        <dl className="grid grid-cols-2 divide-y divide-[var(--wp-color-veil)] border-t border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {[
             ["Athletes recorded", String(club.athletes.length)],
+            ["Group / team entries", String(club.groupResults.length)],
             ["Verified coaches", String(club.coaches.length)],
             [
               "Total medals",
@@ -154,8 +160,64 @@ export default async function ClubProfilePage({
           )}
         </section>
 
-        {/* Athletes roster with years represented */}
-        <section>
+        {/* Main column: Group/Team Results + Individual Athletes */}
+        <div className="space-y-8">
+          {/* Group / Team Event Results */}
+          {filteredGroupResults.length > 0 ? (
+            <section>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+                    Group &amp; team results ({filteredGroupResults.length})
+                  </h2>
+                  <p className="text-xs text-[var(--wp-color-slate)]">
+                    Group Quanshu, Group Weapon, and Jiti team finishes
+                    representing {club.name}.
+                  </p>
+                </div>
+              </div>
+              <ol className="mt-3 overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+                {filteredGroupResults.map((g) => (
+                  <li
+                    key={g.id}
+                    className="border-b border-[var(--wp-color-veil)] last:border-b-0"
+                  >
+                    <Link
+                      href={`/competitions/${g.competitionSlug}?event=${g.eventSlug}`}
+                      className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[var(--wp-color-canvas)]/70"
+                    >
+                      {g.rank ? (
+                        <RankBadge rank={g.rank} medal={g.medal} />
+                      ) : (
+                        <span className="inline-flex h-7 w-7 items-center justify-center text-xs text-[var(--wp-color-slate)]">
+                          —
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-[var(--wp-color-ink)]">
+                          {g.eventName}
+                        </p>
+                        <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                          {g.competitionName} · {g.year}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-ink)]">
+                          {g.finalScore ?? "—"}
+                        </p>
+                        <p className="text-[11px] font-medium text-[var(--wp-color-jade)]">
+                          Scorecard →
+                        </p>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {/* Athletes roster with years represented */}
+          <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
@@ -280,6 +342,7 @@ export default async function ClubProfilePage({
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

@@ -215,6 +215,19 @@ export interface ClubRosterAthlete {
   bestScore: string | null;
 }
 
+export interface ClubGroupResult {
+  id: string;
+  year: number;
+  competitionSlug: string;
+  competitionName: string;
+  eventSlug: string;
+  eventName: string;
+  division: string;
+  rank: number | null;
+  medal?: "gold" | "silver" | "bronze";
+  finalScore: string | null;
+}
+
 export interface ClubProfileDetail {
   slug: string;
   name: string;
@@ -231,6 +244,7 @@ export interface ClubProfileDetail {
     athleteCount: number;
   }>;
   yearsActive: number[];
+  groupResults: ClubGroupResult[];
   athletes: ClubRosterAthlete[];
 }
 
@@ -1059,7 +1073,7 @@ export async function getClubProfile(
     sb
       .from("results")
       .select(
-        "medal, final_score, athletes(handle, full_name, chinese_name, cohort_year), events(competitions(year))"
+        "id, rank, medal, final_score, athletes(handle, full_name, chinese_name, cohort_year), events(slug, name, division, disciplines(category), competitions(slug, name, year))"
       )
       .eq("school_club_id", club.id),
     sb
@@ -1071,6 +1085,7 @@ export async function getClubProfile(
   const medals = { gold: 0, silver: 0, bronze: 0 };
   const yearsSet = new Set<number>();
   const rosterMap = new Map<string, ClubRosterAthlete>();
+  const groupResults: ClubGroupResult[] = [];
 
   for (const r of resQuery.data || []) {
     if (r.medal === "gold") medals.gold++;
@@ -1084,8 +1099,19 @@ export async function getClubProfile(
       cohort_year?: number | null;
     } | null;
     const ev = (Array.isArray(r.events) ? r.events[0] : r.events) as {
-      competitions?: { year?: number } | Array<{ year?: number }>;
+      slug?: string;
+      name?: string;
+      division?: string;
+      disciplines?: { category?: string } | Array<{ category?: string }>;
+      competitions?:
+        | { slug?: string; name?: string; year?: number }
+        | Array<{ slug?: string; name?: string; year?: number }>;
     } | null;
+    const disc = ev
+      ? Array.isArray(ev.disciplines)
+        ? ev.disciplines[0]
+        : ev.disciplines
+      : null;
     const comp = ev
       ? Array.isArray(ev.competitions)
         ? ev.competitions[0]
@@ -1094,9 +1120,32 @@ export async function getClubProfile(
     const year = comp?.year ?? 2026;
     yearsSet.add(year);
 
+    const isGroupEvent =
+      disc?.category === "group" ||
+      (ath?.full_name ? isTeamPlaceholderName(ath.full_name, club.name) : false);
+
+    if (isGroupEvent) {
+      if (ev?.slug && ev?.name && comp?.slug) {
+        groupResults.push({
+          id: r.id,
+          year,
+          competitionSlug: comp.slug,
+          competitionName: comp.name ?? "Competition",
+          eventSlug: ev.slug,
+          eventName: ev.name,
+          division: ev.division ?? "",
+          rank: r.rank ?? null,
+          medal:
+            r.medal === "gold" || r.medal === "silver" || r.medal === "bronze"
+              ? r.medal
+              : undefined,
+          finalScore: r.final_score ? Number(r.final_score).toFixed(3) : null,
+        });
+      }
+      continue;
+    }
+
     if (!ath?.handle || !ath.full_name) continue;
-    // Skip group-event rows where athlete name is a school/division team placeholder (e.g. "Bukit Panjang Primary School Snrb")
-    if (isTeamPlaceholderName(ath.full_name, club.name)) continue;
 
     const cur: ClubRosterAthlete = rosterMap.get(ath.handle) ?? {
       handle: ath.handle,
@@ -1125,6 +1174,10 @@ export async function getClubProfile(
     }
     rosterMap.set(ath.handle, cur);
   }
+
+  groupResults.sort(
+    (a, b) => b.year - a.year || (a.rank ?? 999) - (b.rank ?? 999)
+  );
 
   const coachMap = new Map<
     string,
@@ -1166,6 +1219,7 @@ export async function getClubProfile(
     medals,
     coaches: [...coachMap.values()],
     yearsActive: [...yearsSet].sort((a, b) => b - a),
+    groupResults,
     athletes,
   };
 }
