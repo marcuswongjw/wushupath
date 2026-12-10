@@ -277,7 +277,16 @@ export default async function HomePage() {
                   className="border-t border-[var(--wp-color-veil)]"
                 >
                   <td className="py-2 font-medium text-[var(--wp-color-ink)]">
-                    {s.school}
+                    {s.slug ? (
+                      <Link
+                        href={`/clubs/${s.slug}`}
+                        className="hover:text-[var(--wp-color-vermilion)] hover:underline"
+                      >
+                        {s.school}
+                      </Link>
+                    ) : (
+                      s.school
+                    )}
                   </td>
                   <td className="py-2 text-right font-semibold text-[var(--wp-color-gold)]">
                     {s.gold}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAthleteProfile } from "@/lib/data";
+import { formatYearSpan, getAthleteProfile } from "@/lib/data";
 import { RankBadge } from "@/components/ui";
 import { CopyProfileLink } from "@/components/CopyProfileLink";
 
@@ -31,7 +31,6 @@ export default async function AthleteProfilePage({
     .size;
   const bestOverall = a.personalBests[0]?.score ?? "—";
 
-  // Group history by year (newest -> oldest)
   const years = [...new Set(a.history.map((h) => h.year))].sort(
     (x, y) => y - x
   );
@@ -103,24 +102,54 @@ export default async function AthleteProfilePage({
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-[var(--wp-color-slate)]">
-              <span className="font-medium text-[var(--wp-color-ink)]">
-                {a.schoolName}
-              </span>
+              {a.currentSchoolSlug ? (
+                <Link
+                  href={`/clubs/${a.currentSchoolSlug}`}
+                  className="font-medium text-[var(--wp-color-ink)] hover:text-[var(--wp-color-vermilion)] hover:underline"
+                >
+                  {a.schoolName}
+                </Link>
+              ) : (
+                <span className="font-medium text-[var(--wp-color-ink)]">
+                  {a.schoolName}
+                </span>
+              )}
               <span className="rounded-md bg-[var(--wp-color-canvas)] px-2 py-0.5 text-xs font-medium text-[var(--wp-color-slate)]">
                 {a.schoolType}
               </span>
+              {a.cohortYear ? (
+                <span className="rounded-md border border-[var(--wp-color-veil)] bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-[var(--wp-color-ink)]">
+                  Born {a.cohortYear}
+                </span>
+              ) : null}
             </div>
 
-            {a.primaryDisciplines.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {a.primaryDisciplines.map((d) => (
-                  <span
-                    key={d}
-                    className="rounded-md border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-2.5 py-0.5 text-xs font-medium text-[var(--wp-color-ink)]"
-                  >
-                    {d}
-                  </span>
-                ))}
+            {/* Represented schools & clubs history */}
+            {a.affiliations.length > 0 ? (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--wp-color-slate)]">
+                  Represented:
+                </span>
+                {a.affiliations.map((aff) => {
+                  const span = formatYearSpan(aff.years);
+                  const chip = (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-2.5 py-0.5 text-xs text-[var(--wp-color-ink)] transition-colors hover:border-[var(--wp-color-ink)]/30">
+                      <span className="font-medium">{aff.name}</span>
+                      {span ? (
+                        <span className="tabular-nums text-[var(--wp-color-slate)]">
+                          · {span}
+                        </span>
+                      ) : null}
+                    </span>
+                  );
+                  return aff.slug ? (
+                    <Link key={aff.name} href={`/clubs/${aff.slug}`}>
+                      {chip}
+                    </Link>
+                  ) : (
+                    <span key={aff.name}>{chip}</span>
+                  );
+                })}
               </div>
             ) : null}
           </div>
@@ -172,29 +201,88 @@ export default async function AthleteProfilePage({
         </dl>
       </header>
 
+      {/* Brand-aligned Claim Profile Card (Warm Paper + Ink + Vermilion Seal Accent) */}
       {!a.claimed ? (
-        <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-jade)]/30 bg-[var(--wp-color-jade-mist)]/60 p-4 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] border-l-4 border-l-[var(--wp-color-vermilion)] bg-[var(--wp-color-card)] px-5 py-4 shadow-[var(--wp-shadow-sm)] sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-semibold text-[var(--wp-color-ink)]">
-              Own this athlete profile
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--wp-color-vermilion)]">
+              Athlete &amp; Family Workspace
             </p>
-            <p className="text-xs text-[var(--wp-color-slate)]">
-              Is this you or your child? Claim it to unlock your private
-              training logbook, Nandu checklist, and parent/coach sharing.
+            <p className="mt-0.5 text-sm font-bold text-[var(--wp-color-ink)]">
+              Is this your profile or your child&apos;s?
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--wp-color-slate)]">
+              Claim this record to verify your details, track routine &amp;
+              Nandu milestones privately, and share notes with coaches.
             </p>
           </div>
           <Link
             href="/login"
-            className="shrink-0 rounded-lg bg-[var(--wp-color-jade)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--wp-color-jade-deep)]"
+            className="shrink-0 rounded-lg bg-[var(--wp-color-ink)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-vermilion)]"
           >
-            Claim profile
+            Claim profile →
           </Link>
         </div>
       ) : null}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.55fr]">
-        {/* Left column: Personal bests & progression */}
+        {/* Left column: Discipline pathway, personal bests & progression */}
         <section>
+          {/* Discipline & Routine Pathway (Wushu-specific progression by weapon/fist family) */}
+          {a.disciplineProgressions.length > 0 ? (
+            <div className="mb-6">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+                  Discipline pathway
+                </h2>
+                <span className="text-xs text-[var(--wp-color-slate)]">
+                  Tier &amp; score trend
+                </span>
+              </div>
+              <div className="mt-3 space-y-2.5">
+                {a.disciplineProgressions.map((dp) => (
+                  <div
+                    key={dp.family}
+                    className="rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] px-4 py-3 shadow-[var(--wp-shadow-sm)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-[var(--wp-color-ink)]">
+                          {dp.family}
+                        </span>
+                        <span className="ml-2 rounded-md bg-[var(--wp-color-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--wp-color-slate)]">
+                          {dp.highestTier}
+                        </span>
+                      </div>
+                      <span className="font-display text-lg font-extrabold tabular-nums text-[var(--wp-color-vermilion)]">
+                        {dp.bestScore}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--wp-color-slate)]">
+                      <span className="truncate pr-2">
+                        Latest: {dp.latestRoutine} ({dp.latestScore})
+                      </span>
+                      {dp.delta !== null ? (
+                        <span
+                          className={`shrink-0 font-semibold tabular-nums ${
+                            dp.delta >= 0
+                              ? "text-[var(--wp-color-jade)]"
+                              : "text-[var(--wp-color-slate)]"
+                          }`}
+                        >
+                          {dp.delta >= 0 ? "+" : ""}
+                          {dp.delta.toFixed(3)} ({dp.entriesCount} runs)
+                        </span>
+                      ) : (
+                        <span className="shrink-0">1 run</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
               Personal bests
@@ -236,7 +324,7 @@ export default async function AthleteProfilePage({
             <>
               <div className="mt-6 flex items-baseline justify-between">
                 <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-                  Score progression
+                  Score timeline
                 </h2>
                 <span className="text-xs text-[var(--wp-color-slate)]">
                   Oldest → newest
@@ -249,7 +337,6 @@ export default async function AthleteProfilePage({
                   role="img"
                   aria-label="Final score progression across competitions"
                 >
-                  {/* Reference horizontal gridlines */}
                   {[
                     [PT, max.toFixed(1)],
                     [(PT + H - PB) / 2, midScore],
@@ -318,8 +405,8 @@ export default async function AthleteProfilePage({
                   ))}
                 </svg>
                 <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
-                  Plotted across all scored events. Compare within the same
-                  routine for exact year-on-year progress.
+                  Plotted across all scored events. Use Discipline Pathway above
+                  to compare within the same weapon or barehand family.
                 </p>
               </div>
             </>
@@ -373,6 +460,7 @@ export default async function AthleteProfilePage({
                               </p>
                               <p className="truncate text-xs text-[var(--wp-color-slate)]">
                                 {h.competitionName} · {h.division}
+                                {h.schoolName ? ` · ${h.schoolName}` : ""}
                               </p>
                               {h.scoreA !== "—" ? (
                                 <p className="mt-0.5 text-xs tabular-nums text-[var(--wp-color-slate)]">

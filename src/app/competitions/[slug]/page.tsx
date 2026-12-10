@@ -1,21 +1,83 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCompetitionDetail } from "@/lib/data";
+import { getCompetitionDetail, normalizeDivisionBucket } from "@/lib/data";
 import { AbcBreakdown, RankBadge, SourceBadge } from "@/components/ui";
 
 export const revalidate = 60;
+
+const GENDER_LABELS: Record<string, string> = {
+  boys: "Boys",
+  girls: "Girls",
+  men: "Men",
+  women: "Women",
+  mixed: "Mixed / Group",
+};
+
+const DIVISION_ORDER = [
+  "Children",
+  "Junior",
+  "Senior (Primary)",
+  "Youth",
+  "Youth & Junior",
+  "C Division",
+  "B Division",
+  "A Division",
+  "Open",
+];
+
+function buildFilterUrl(
+  slug: string,
+  params: { division?: string; gender?: string; event?: string }
+) {
+  const qs = new URLSearchParams();
+  if (params.division) qs.set("division", params.division);
+  if (params.gender) qs.set("gender", params.gender);
+  if (params.event) qs.set("event", params.event);
+  const str = qs.toString();
+  return str ? `/competitions/${slug}?${str}` : `/competitions/${slug}`;
+}
 
 export default async function CompetitionScorecardPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ event?: string }>;
+  searchParams: Promise<{ event?: string; gender?: string; division?: string }>;
 }) {
   const { slug } = await params;
-  const { event: eventSlug } = await searchParams;
-  const comp = await getCompetitionDetail(slug, eventSlug);
+  const { event: eventSlug, gender, division } = await searchParams;
+  const comp = await getCompetitionDetail(slug, eventSlug, {
+    gender: gender || undefined,
+    division: division || undefined,
+  });
   if (!comp) notFound();
+
+  const isNsg = comp.organiser.toUpperCase().includes("MOE");
+
+  // Available filter options from all events in this competition
+  const availableDivisions = [
+    ...new Set(comp.events.map((e) => normalizeDivisionBucket(e.division))),
+  ].sort((a, b) => {
+    const ia = DIVISION_ORDER.indexOf(a);
+    const ib = DIVISION_ORDER.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+
+  const availableGenders = [...new Set(comp.events.map((e) => e.gender))].sort(
+    (a, b) =>
+      ["boys", "girls", "men", "women", "mixed"].indexOf(a) -
+      ["boys", "girls", "men", "women", "mixed"].indexOf(b)
+  );
+
+  const filteredEvents = comp.events.filter((e) => {
+    if (gender && e.gender !== gender) return false;
+    if (division && normalizeDivisionBucket(e.division) !== division)
+      return false;
+    return true;
+  });
 
   const event = comp.activeEvent;
   const hasAbc = Boolean(
@@ -56,25 +118,106 @@ export default async function CompetitionScorecardPage({
         </p>
       </header>
 
+      {/* Division / Age Group & Gender Filters */}
+      {comp.events.length > 0 ? (
+        <div className="mt-5 flex flex-col gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
+              {isNsg ? "Division:" : "Age Group:"}
+            </span>
+            <Link
+              href={buildFilterUrl(comp.slug, { gender })}
+              scroll={false}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                !division
+                  ? "bg-[var(--wp-color-ink)] text-white"
+                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+              }`}
+            >
+              All
+            </Link>
+            {availableDivisions.map((d) => (
+              <Link
+                key={d}
+                href={buildFilterUrl(comp.slug, { division: d, gender })}
+                scroll={false}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  division === d
+                    ? "bg-[var(--wp-color-ink)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                {d}
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
+              Gender:
+            </span>
+            <Link
+              href={buildFilterUrl(comp.slug, { division })}
+              scroll={false}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                !gender
+                  ? "bg-[var(--wp-color-vermilion)] text-white"
+                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+              }`}
+            >
+              All
+            </Link>
+            {availableGenders.map((g) => (
+              <Link
+                key={g}
+                href={buildFilterUrl(comp.slug, { division, gender: g })}
+                scroll={false}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  gender === g
+                    ? "bg-[var(--wp-color-vermilion)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                {GENDER_LABELS[g] ?? g}
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {!event ? (
-        <div className="mt-8 rounded-[var(--wp-radius-lg)] border border-dashed border-[var(--wp-color-grey)] bg-[var(--wp-color-card)] p-10 text-center">
+        <div className="mt-6 rounded-[var(--wp-radius-lg)] border border-dashed border-[var(--wp-color-grey)] bg-[var(--wp-color-card)] p-10 text-center">
           <p className="font-semibold text-[var(--wp-color-ink)]">
-            No event scorecards published yet for this competition.
+            No events match this filter combination.
           </p>
+          <Link
+            href={`/competitions/${comp.slug}`}
+            className="mt-3 inline-block text-xs font-semibold text-[var(--wp-color-jade)] underline"
+          >
+            Reset filters
+          </Link>
         </div>
       ) : (
         <div className="mt-6 grid gap-6 md:grid-cols-[260px_1fr]">
-          {/* Event picker (scrollable sidebar for 87+ events) */}
+          {/* Event picker */}
           <nav
             aria-label="Events"
             className="flex gap-2 overflow-x-auto pb-2 md:max-h-[75vh] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pr-1"
           >
-            {comp.events.map((e) => {
+            <p className="hidden px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--wp-color-slate)] md:block">
+              {filteredEvents.length} matching{" "}
+              {filteredEvents.length === 1 ? "event" : "events"}
+            </p>
+            {filteredEvents.map((e) => {
               const active = e.slug === event.slug;
               return (
                 <Link
                   key={e.slug}
-                  href={`/competitions/${comp.slug}?event=${e.slug}`}
+                  href={buildFilterUrl(comp.slug, {
+                    division,
+                    gender,
+                    event: e.slug,
+                  })}
                   scroll={false}
                   aria-current={active ? "page" : undefined}
                   className={`shrink-0 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
@@ -163,7 +306,16 @@ export default async function CompetitionScorecardPage({
                       className="py-3 text-[var(--wp-color-slate)]"
                       title={r.schoolName}
                     >
-                      {r.schoolShort}
+                      {r.schoolSlug ? (
+                        <Link
+                          href={`/clubs/${r.schoolSlug}`}
+                          className="hover:text-[var(--wp-color-jade)] hover:underline"
+                        >
+                          {r.schoolShort}
+                        </Link>
+                      ) : (
+                        r.schoolShort
+                      )}
                     </td>
                     {hasAbc ? (
                       <>
@@ -213,9 +365,18 @@ export default async function CompetitionScorecardPage({
                     >
                       {r.athleteName}
                     </Link>
-                    <p className="truncate text-xs text-[var(--wp-color-slate)]">
-                      {r.schoolName}
-                    </p>
+                    {r.schoolSlug ? (
+                      <Link
+                        href={`/clubs/${r.schoolSlug}`}
+                        className="block truncate text-xs text-[var(--wp-color-slate)] hover:underline"
+                      >
+                        {r.schoolName}
+                      </Link>
+                    ) : (
+                      <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                        {r.schoolName}
+                      </p>
+                    )}
                     {r.scoreA && r.scoreB && r.scoreC ? (
                       <AbcBreakdown a={r.scoreA} b={r.scoreB} c={r.scoreC} />
                     ) : null}

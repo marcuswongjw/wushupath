@@ -50,6 +50,12 @@ export function SiteHeader() {
             Athletes
           </Link>
           <Link
+            href="/clubs"
+            className="transition-colors hover:text-[var(--wp-color-ink)]"
+          >
+            Schools &amp; Clubs
+          </Link>
+          <Link
             href="/how-scoring-works"
             className="transition-colors hover:text-[var(--wp-color-ink)]"
           >
