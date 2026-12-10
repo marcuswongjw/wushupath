@@ -25,23 +25,28 @@ export default async function ClubProfilePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ year?: string }>;
+  searchParams: Promise<{ year?: string; competition?: string }>;
 }) {
   const { slug } = await params;
-  const { year: yearParam } = await searchParams;
-  const club = await getClubProfile(slug);
+  const { year: yearParam, competition: compParam } = await searchParams;
+  const activeCompetition = compParam?.trim() || null;
+  const activeYear =
+    !activeCompetition && yearParam && /^\d{4}$/.test(yearParam)
+      ? Number(yearParam)
+      : null;
+
+  const club = await getClubProfile(slug, {
+    year: activeYear,
+    competitionSlug: activeCompetition,
+  });
   if (!club) notFound();
 
-  const activeYear =
-    yearParam && /^\d{4}$/.test(yearParam) ? Number(yearParam) : null;
+  const activeCompObj = activeCompetition
+    ? club.competitions.find((c) => c.slug === activeCompetition) ?? null
+    : null;
 
-  const filteredAthletes = activeYear
-    ? club.athletes.filter((a) => a.years.includes(activeYear))
-    : club.athletes;
-
-  const filteredGroupResults = activeYear
-    ? club.groupResults.filter((g) => g.year === activeYear)
-    : club.groupResults;
+  const filteredAthletes = club.athletes;
+  const filteredGroupResults = club.groupResults;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -68,6 +73,15 @@ export default async function ClubProfilePage({
               {club.yearsActive.length > 0 ? (
                 <span className="text-xs tabular-nums text-[var(--wp-color-slate)]">
                   Active {formatYearSpan(club.yearsActive)}
+                </span>
+              ) : null}
+              {activeCompObj ? (
+                <span className="rounded-full bg-[var(--wp-color-vermilion-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-vermilion-deep)]">
+                  Filtered: {activeCompObj.name}
+                </span>
+              ) : activeYear ? (
+                <span className="rounded-full bg-[var(--wp-color-vermilion-mist)] px-2.5 py-0.5 text-xs font-semibold text-[var(--wp-color-vermilion-deep)]">
+                  Filtered: {activeYear}
                 </span>
               ) : null}
             </div>
@@ -132,6 +146,63 @@ export default async function ClubProfilePage({
           ))}
         </dl>
       </header>
+
+      {/* Filter by Year or Individual Competition */}
+      {(club.yearsActive.length > 1 || club.competitions.length > 1) ? (
+        <div className="mt-5 space-y-2.5 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)]">
+          {club.yearsActive.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--wp-color-slate)]">
+                Year:
+              </span>
+              <Link
+                href={`/clubs/${club.slug}`}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  !activeYear && !activeCompetition
+                    ? "bg-[var(--wp-color-ink)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                All time
+              </Link>
+              {club.yearsActive.map((yr) => (
+                <Link
+                  key={yr}
+                  href={`/clubs/${club.slug}?year=${yr}`}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                    activeYear === yr
+                      ? "bg-[var(--wp-color-ink)] text-white"
+                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                  }`}
+                >
+                  {yr}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
+          {club.competitions.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--wp-color-slate)]">
+                Competition:
+              </span>
+              {club.competitions.map((comp) => (
+                <Link
+                  key={comp.slug}
+                  href={`/clubs/${club.slug}?competition=${comp.slug}`}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    activeCompetition === comp.slug
+                      ? "bg-[var(--wp-color-vermilion)] text-white"
+                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                  }`}
+                >
+                  {comp.name}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr]">
         {/* Coaches sidebar */}
@@ -243,34 +314,6 @@ export default async function ClubProfilePage({
                 {club.name}.
               </p>
             </div>
-
-            {club.yearsActive.length > 1 ? (
-              <div className="flex flex-wrap gap-1.5">
-                <Link
-                  href={`/clubs/${club.slug}`}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    !activeYear
-                      ? "bg-[var(--wp-color-ink)] text-white"
-                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] text-[var(--wp-color-slate)]"
-                  }`}
-                >
-                  All years
-                </Link>
-                {club.yearsActive.map((yr) => (
-                  <Link
-                    key={yr}
-                    href={`/clubs/${club.slug}?year=${yr}`}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${
-                      activeYear === yr
-                        ? "bg-[var(--wp-color-ink)] text-white"
-                        : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] text-[var(--wp-color-slate)]"
-                    }`}
-                  >
-                    {yr}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
           </div>
 
           {filteredAthletes.length === 0 ? (

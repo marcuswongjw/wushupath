@@ -34,8 +34,8 @@ export const ORG_TYPE_LABELS: Record<string, string> = {
   moe_secondary: "MOE Secondary",
   moe_jc_ci: "MOE JC / CI",
   tertiary: "Tertiary",
-  private_academy: "Wushu Academy",
-  community_club: "Community Club",
+  private_academy: "Wushu Academy & Club",
+  community_club: "Wushu Academy & Club",
   national_team: "National Squad",
 };
 
@@ -276,6 +276,7 @@ export interface ClubProfileDetail {
     athleteCount: number;
   }>;
   yearsActive: number[];
+  competitions: Array<{ slug: string; name: string; year: number }>;
   groupResults: ClubGroupResult[];
   athletes: ClubRosterAthlete[];
 }
@@ -1121,7 +1122,11 @@ export async function getClubsDirectory(
     req = req.or(`name.ilike.%${sanitized}%,chinese_name.ilike.%${sanitized}%`);
   }
   if (orgType && orgType !== "all") {
-    req = req.eq("org_type", orgType);
+    if (orgType === "academy_club") {
+      req = req.in("org_type", ["private_academy", "community_club"]);
+    } else {
+      req = req.eq("org_type", orgType);
+    }
   }
 
   const { data } = await req;
@@ -1136,7 +1141,8 @@ export async function getClubsDirectory(
 }
 
 export async function getClubProfile(
-  slug: string
+  slug: string,
+  filters?: { year?: number | null; competitionSlug?: string | null }
 ): Promise<ClubProfileDetail | null> {
   const sb = getPublicClient();
   if (!sb) return null;
@@ -1170,17 +1176,23 @@ export async function getClubProfile(
       .maybeSingle(),
   ]);
 
-  const medals = {
-    gold: Number(tallyQuery.data?.gold ?? 0),
-    silver: Number(tallyQuery.data?.silver ?? 0),
-    bronze: Number(tallyQuery.data?.bronze ?? 0),
-  };
+  const filterYear = filters?.year ?? null;
+  const filterComp = filters?.competitionSlug?.trim() || null;
+  const hasFilter = Boolean(filterYear || filterComp);
+
+  const medals = hasFilter
+    ? { gold: 0, silver: 0, bronze: 0 }
+    : {
+        gold: Number(tallyQuery.data?.gold ?? 0),
+        silver: Number(tallyQuery.data?.silver ?? 0),
+        bronze: Number(tallyQuery.data?.bronze ?? 0),
+      };
   const yearsSet = new Set<number>();
+  const compsMap = new Map<string, { slug: string; name: string; year: number }>();
   const rosterMap = new Map<string, ClubRosterAthlete>();
   const groupResults: ClubGroupResult[] = [];
 
   for (const r of resQuery.data || []) {
-
     const ath = (Array.isArray(r.athletes) ? r.athletes[0] : r.athletes) as {
       handle?: string;
       full_name?: string;
@@ -1208,6 +1220,19 @@ export async function getClubProfile(
       : null;
     const year = comp?.year ?? 2026;
     yearsSet.add(year);
+    if (comp?.slug && comp?.name && !compsMap.has(comp.slug)) {
+      compsMap.set(comp.slug, { slug: comp.slug, name: comp.name, year });
+    }
+
+    // Apply active filter (competition takes precedence if both specified)
+    if (filterComp && comp?.slug !== filterComp) continue;
+    if (!filterComp && filterYear && year !== filterYear) continue;
+
+    if (hasFilter) {
+      if (r.medal === "gold") medals.gold++;
+      else if (r.medal === "silver") medals.silver++;
+      else if (r.medal === "bronze") medals.bronze++;
+    }
 
     const isGroupEvent =
       disc?.category === "group" ||
@@ -1296,6 +1321,10 @@ export async function getClubProfile(
         a.fullName.localeCompare(b.fullName)
     );
 
+  const competitions = [...compsMap.values()].sort(
+    (a, b) => b.year - a.year || a.name.localeCompare(b.name)
+  );
+
   return {
     slug: club.slug,
     name: club.name,
@@ -1308,7 +1337,90 @@ export async function getClubProfile(
     medals,
     coaches: [...coachMap.values()],
     yearsActive: [...yearsSet].sort((a, b) => b - a),
+    competitions,
     groupResults,
     athletes,
+  };
+}
+
+export interface PublicPlatformStats {
+  totals: {
+    competitions: number;
+    events: number;
+    results: number;
+    athletes: number;
+    clubs: number;
+    disciplines: number;
+  };
+  competitions: CompetitionSummary[];
+  topClubs: Array<{
+    slug: string;
+    name: string;
+    resultCount: number;
+    gold: number;
+    silver: number;
+    bronze: number;
+  }>;
+}
+
+export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
+  const sb = getPublicClient();
+  if (!sb) {
+    return {
+      totals: {
+        competitions: 0,
+        events: 0,
+        results: 0,
+        athletes: 0,
+        clubs: 0,
+        disciplines: 0,
+      },
+      competitions: [],
+      topClubs: [],
+    };
+  }
+
+  const [
+    compCount,
+    eventCount,
+    resultCount,
+    athleteCount,
+    clubCount,
+    discCount,
+    competitions,
+    topClubsRes,
+  ] = await Promise.all([
+    sb.from("competitions").select("id", { count: "exact", head: true }),
+    sb.from("events").select("id", { count: "exact", head: true }),
+    sb.from("results").select("id", { count: "exact", head: true }),
+    sb.from("athletes").select("id", { count: "exact", head: true }),
+    sb.from("schools_clubs").select("id", { count: "exact", head: true }),
+    sb.from("disciplines").select("id", { count: "exact", head: true }),
+    getCompetitions(),
+    sb
+      .from("v_club_medal_tally")
+      .select("slug, name, result_count, gold, silver, bronze")
+      .order("result_count", { ascending: false })
+      .limit(15),
+  ]);
+
+  return {
+    totals: {
+      competitions: compCount.count ?? 0,
+      events: eventCount.count ?? 0,
+      results: resultCount.count ?? 0,
+      athletes: athleteCount.count ?? 0,
+      clubs: clubCount.count ?? 0,
+      disciplines: discCount.count ?? 0,
+    },
+    competitions,
+    topClubs: (topClubsRes.data || []).map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      resultCount: Number(c.result_count ?? 0),
+      gold: Number(c.gold ?? 0),
+      silver: Number(c.silver ?? 0),
+      bronze: Number(c.bronze ?? 0),
+    })),
   };
 }

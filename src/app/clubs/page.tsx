@@ -13,8 +13,7 @@ const FILTER_TYPES = [
   { key: "moe_primary", label: ORG_TYPE_LABELS.moe_primary },
   { key: "moe_secondary", label: ORG_TYPE_LABELS.moe_secondary },
   { key: "moe_jc_ci", label: ORG_TYPE_LABELS.moe_jc_ci },
-  { key: "private_academy", label: ORG_TYPE_LABELS.private_academy },
-  { key: "community_club", label: ORG_TYPE_LABELS.community_club },
+  { key: "academy_club", label: "Wushu Academy & Club" },
 ];
 
 export default async function ClubsDirectoryPage({

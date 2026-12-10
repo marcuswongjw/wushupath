@@ -32,10 +32,11 @@ import {
   AdminDataHealth,
   type AdminHealthReport,
 } from "@/components/AdminDataHealth";
+import type { AdminSiteStatsData } from "@/components/AdminSiteStats";
 import {
-  AdminSiteStats,
-  type AdminSiteStatsData,
-} from "@/components/AdminSiteStats";
+  AdminTrafficStats,
+  type AdminTrafficData,
+} from "@/components/AdminTrafficStats";
 
 export const metadata = {
   title: "Admin Workspace — WushuPath",
@@ -93,9 +94,13 @@ export default async function AdminPage({
 
   const admin = createAdminClient();
 
-  // Single fast RPC for both overview counters and Site Stats tab
-  const { data: siteStatsRaw } = await admin.rpc("get_admin_site_stats");
+  // Fetch operational counts and traffic analytics in parallel
+  const [{ data: siteStatsRaw }, { data: trafficRaw }] = await Promise.all([
+    admin.rpc("get_admin_site_stats"),
+    admin.rpc("get_admin_traffic_stats"),
+  ]);
   const siteStats = (siteStatsRaw ?? null) as AdminSiteStatsData | null;
+  const trafficStats = (trafficRaw ?? null) as AdminTrafficData | null;
 
   const pendingCount = siteStats?.totals.claimsPending ?? 0;
   const usersCount = siteStats?.totals.users ?? 0;
@@ -366,7 +371,7 @@ export default async function AdminPage({
   }
 
   const tabs: Array<{ id: AdminTab; label: string; badge?: number }> = [
-    { id: "stats", label: "Site Stats" },
+    { id: "stats", label: "Traffic & Visits" },
     { id: "claims", label: "Profile Claims", badge: pendingCount },
     { id: "links", label: "Linked Accounts", badge: totalActiveLinks },
     { id: "users", label: "Users & Roles", badge: usersCount },
@@ -438,45 +443,30 @@ export default async function AdminPage({
         ))}
       </dl>
 
-      {/* Compact live site stats bar */}
-      {siteStats ? (
+      {/* Compact live traffic summary bar */}
+      {trafficStats ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/80 px-4 py-2.5 text-xs text-[var(--wp-color-slate)] tabular-nums">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>
+              Today:{" "}
               <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.competitions.toLocaleString()}
+                {trafficStats.today.views.toLocaleString()}
               </strong>{" "}
-              competitions
+              views ({trafficStats.today.uniqueVisitors.toLocaleString()} unique)
             </span>
             <span>
+              7d:{" "}
               <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.events.toLocaleString()}
+                {trafficStats.last7d.views.toLocaleString()}
               </strong>{" "}
-              events
+              views ({trafficStats.last7d.uniqueVisitors.toLocaleString()} unique)
             </span>
             <span>
+              30d:{" "}
               <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.athletes.toLocaleString()}
+                {trafficStats.last30d.views.toLocaleString()}
               </strong>{" "}
-              athletes
-            </span>
-            <span>
-              <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.results.toLocaleString()}
-              </strong>{" "}
-              results
-            </span>
-            <span>
-              <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.clubs.toLocaleString()}
-              </strong>{" "}
-              clubs
-            </span>
-            <span>
-              <strong className="text-[var(--wp-color-ink)]">
-                {siteStats.totals.logbookEntries.toLocaleString()}
-              </strong>{" "}
-              logbooks
+              views ({trafficStats.last30d.uniqueVisitors.toLocaleString()} unique)
             </span>
           </div>
           {activeTab !== "stats" ? (
@@ -484,7 +474,7 @@ export default async function AdminPage({
               href="/admin?tab=stats"
               className="font-semibold text-[var(--wp-color-jade)] hover:underline"
             >
-              Full site stats →
+              Traffic &amp; top pages →
             </Link>
           ) : null}
         </div>
@@ -525,8 +515,8 @@ export default async function AdminPage({
       </nav>
 
       {/* Active tab body */}
-      {activeTab === "stats" && siteStats ? (
-        <AdminSiteStats data={siteStats} />
+      {activeTab === "stats" && trafficStats ? (
+        <AdminTrafficStats data={trafficStats} />
       ) : null}
       {activeTab === "claims" ? (
         <>

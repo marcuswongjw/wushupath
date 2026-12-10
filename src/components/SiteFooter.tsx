@@ -30,6 +30,9 @@ export function SiteFooter() {
             <Link href="/clubs" className="hover:text-[var(--wp-color-ink)]">
               Schools &amp; Clubs
             </Link>
+            <Link href="/stats" className="hover:text-[var(--wp-color-ink)]">
+              Stats
+            </Link>
             <Link href="/guide" className="hover:text-[var(--wp-color-ink)]">
               Wushu Guide
             </Link>

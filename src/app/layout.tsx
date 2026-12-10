@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PageViewTracker } from "@/components/PageViewTracker";
 
 export const metadata: Metadata = {
   title: "WushuPath — Singapore Wushu Results, Athlete Profiles & Logbooks",
@@ -29,6 +30,7 @@ export default function RootLayout({
         />
       </head>
       <body className="flex min-h-screen flex-col">
+        <PageViewTracker />
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />
