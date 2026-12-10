@@ -304,7 +304,34 @@ export default async function PublicStatsPage({
         </div>
       </div>
 
-      {/* Section 1: All Schools */}
+      {/* Section 1: All Wushu Academies & Clubs */}
+      <section className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Wushu Academies &amp; Clubs ({sortedClubs.length})
+            </h2>
+            <p className="text-xs text-[var(--wp-color-slate)]">
+              Private Wushu academies, martial arts associations, and community
+              clubs · {scopeLabel}
+            </p>
+          </div>
+          <Link
+            href="/clubs?type=academy_club"
+            className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+          >
+            Browse directory →
+          </Link>
+        </div>
+
+        <OrgStandingsTable
+          rows={sortedClubs}
+          clubLinkQuery={clubLinkQuery}
+          emptyLabel="No Wushu academy or club results recorded for this filter."
+        />
+      </section>
+
+      {/* Section 2: All Schools */}
       <section className="mt-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -346,33 +373,6 @@ export default async function PublicStatsPage({
           rows={filteredSchools}
           clubLinkQuery={clubLinkQuery}
           emptyLabel="No school results recorded for this filter."
-        />
-      </section>
-
-      {/* Section 2: All Wushu Academies & Clubs */}
-      <section className="mt-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-              Wushu Academies &amp; Clubs ({sortedClubs.length})
-            </h2>
-            <p className="text-xs text-[var(--wp-color-slate)]">
-              Private Wushu academies, martial arts associations, and community
-              clubs · {scopeLabel}
-            </p>
-          </div>
-          <Link
-            href="/clubs?type=academy_club"
-            className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
-          >
-            Browse directory →
-          </Link>
-        </div>
-
-        <OrgStandingsTable
-          rows={sortedClubs}
-          clubLinkQuery={clubLinkQuery}
-          emptyLabel="No Wushu academy or club results recorded for this filter."
         />
       </section>
 
