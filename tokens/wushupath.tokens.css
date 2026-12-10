@@ -1,0 +1,57 @@
+/**
+ * WushuPath Brand Design Tokens
+ * Harmonized with SailorPath's warm-paper design system
+ */
+
+:root {
+  /* Core Brand Colors */
+  --wp-color-ink: #1C2B2D;
+  --wp-color-ink-deep: #121D1E;
+  --wp-color-ink-mid: #2C4144;
+
+  --wp-color-vermilion: #C83226;
+  --wp-color-vermilion-deep: #9E2218;
+  --wp-color-vermilion-mist: #F6D8D5;
+
+  --wp-color-jade: #2E6F65;
+  --wp-color-jade-deep: #21534B;
+  --wp-color-jade-mist: #DCECE9;
+
+  /* Neutrals (Shared *Path Canvas & Surface System) */
+  --wp-color-canvas: #F7F4EF;
+  --wp-color-card: #FFFCF8;
+  --wp-color-charcoal: #2B3233;
+  --wp-color-slate: #5C6566;
+  --wp-color-grey: #A7B0B0;
+  --wp-color-veil: #E2E6E6;
+
+  --wp-color-gold: #C88A1E;
+  --wp-color-gold-mist: #F8ECD4;
+  --wp-color-error: #9B2C12;
+
+  /* Typography */
+  --wp-font-display: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+  --wp-font-ui: var(--font-inter), "Inter", var(--font-noto-sc), "Noto Sans SC", system-ui, sans-serif;
+  --wp-type-wordmark-weight: 800;
+
+  /* Spacing */
+  --wp-space-4: 4px;
+  --wp-space-8: 8px;
+  --wp-space-12: 12px;
+  --wp-space-16: 16px;
+  --wp-space-24: 24px;
+  --wp-space-32: 32px;
+  --wp-space-48: 48px;
+  --wp-space-64: 64px;
+
+  /* Radii */
+  --wp-radius-sm: 4px;
+  --wp-radius-md: 8px;
+  --wp-radius-lg: 12px;
+  --wp-radius-xl: 16px;
+
+  /* Shadows */
+  --wp-shadow-sm: 0 1px 2px rgba(28, 43, 45, 0.06);
+  --wp-shadow-md: 0 4px 16px rgba(28, 43, 45, 0.08);
+  --wp-shadow-focus: 0 0 0 3px rgba(200, 50, 38, 0.24);
+}

@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@import "../../tokens/wushupath.tokens.css";
+
+@layer base {
+  html,
+  body {
+    background-color: var(--wp-color-canvas);
+    color: var(--wp-color-charcoal);
+    font-family: var(--wp-font-ui);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--wp-font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
