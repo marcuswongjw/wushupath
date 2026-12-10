@@ -68,23 +68,25 @@ function OrgStandingsTable({
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70 text-xs text-[var(--wp-color-slate)]">
-            <th className="w-12 px-4 py-2.5 font-medium">#</th>
-            <th className="py-2.5 font-medium">Organisation</th>
-            <th className="hidden py-2.5 font-medium sm:table-cell">Type</th>
-            <th className="py-2.5 text-right font-medium">Athletes</th>
+            <th className="w-10 px-3 py-2.5 font-medium sm:w-12 sm:px-4">#</th>
+            <th className="py-2.5 pr-2 font-medium">Organisation</th>
+            <th className="hidden py-2.5 font-medium md:table-cell">Type</th>
+            <th className="hidden py-2.5 text-right font-medium sm:table-cell">
+              Athletes
+            </th>
             <th className="py-2.5 text-right font-medium">Entries</th>
-            <th className="px-4 py-2.5 text-right font-medium">
-              Medals (G / S / B)
+            <th className="whitespace-nowrap px-3 py-2.5 text-right font-medium sm:px-4">
+              Medals (G/S/B)
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--wp-color-veil)] tabular-nums">
           {rows.map((r, idx) => (
             <tr key={r.slug} className="hover:bg-[var(--wp-color-canvas)]/50">
-              <td className="px-4 py-2.5 text-xs font-semibold text-[var(--wp-color-slate)]">
+              <td className="px-3 py-2.5 text-xs font-semibold text-[var(--wp-color-slate)] sm:px-4">
                 {idx + 1}
               </td>
-              <td className="py-2.5 font-semibold text-[var(--wp-color-ink)]">
+              <td className="py-2.5 pr-2 font-semibold text-[var(--wp-color-ink)]">
                 <Link
                   href={`/clubs/${r.slug}${clubLinkQuery}`}
                   className="hover:text-[var(--wp-color-vermilion)] hover:underline"
@@ -92,16 +94,16 @@ function OrgStandingsTable({
                   {r.name}
                 </Link>
               </td>
-              <td className="hidden py-2.5 text-xs text-[var(--wp-color-slate)] sm:table-cell">
+              <td className="hidden py-2.5 text-xs text-[var(--wp-color-slate)] md:table-cell">
                 {r.orgType}
               </td>
-              <td className="py-2.5 text-right text-xs text-[var(--wp-color-slate)]">
+              <td className="hidden py-2.5 text-right text-xs text-[var(--wp-color-slate)] sm:table-cell">
                 {r.athleteCount.toLocaleString()}
               </td>
               <td className="py-2.5 text-right text-xs font-semibold text-[var(--wp-color-ink)]">
                 {r.entries.toLocaleString()}
               </td>
-              <td className="px-4 py-2.5 text-right text-xs">
+              <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs sm:px-4">
                 <span className="font-semibold text-[var(--wp-color-gold)]">
                   {r.gold}G
                 </span>{" "}

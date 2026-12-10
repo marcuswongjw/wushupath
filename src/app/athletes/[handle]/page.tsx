@@ -235,7 +235,7 @@ export default async function AthleteProfilePage({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.55fr]">
         {/* Left column: Discipline pathway, personal bests & progression */}
-        <section>
+        <section className="min-w-0">
           {/* Discipline & Routine Pathway (Wushu-specific progression by weapon/fist family) */}
           {a.disciplineProgressions.length > 0 ? (
             <div className="mb-6">
@@ -428,7 +428,7 @@ export default async function AthleteProfilePage({
         </section>
 
         {/* Right column: Competition record grouped by year */}
-        <section>
+        <section className="min-w-0">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
               Competition record

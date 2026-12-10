@@ -36,7 +36,7 @@ export function AuthControls() {
         <form action="/auth/signout" method="post">
           <button
             type="submit"
-            className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] transition-colors hover:bg-[var(--wp-color-canvas)]"
+            className="whitespace-nowrap rounded-lg border border-[var(--wp-color-veil)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] transition-colors hover:bg-[var(--wp-color-canvas)] sm:px-3"
           >
             Sign out
           </button>
@@ -48,9 +48,10 @@ export function AuthControls() {
   return (
     <Link
       href="/login"
-      className="rounded-lg border border-[var(--wp-color-veil)] bg-white px-3.5 py-2 text-sm font-semibold text-[var(--wp-color-ink)] transition-colors hover:border-[var(--wp-color-ink)]/30 hover:bg-[var(--wp-color-canvas)]"
+      className="whitespace-nowrap rounded-lg border border-[var(--wp-color-veil)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] transition-colors hover:border-[var(--wp-color-ink)]/30 hover:bg-[var(--wp-color-canvas)] sm:px-3.5 sm:py-2 sm:text-sm"
     >
-      Log in or sign up
+      <span className="sm:hidden">Log in</span>
+      <span className="hidden sm:inline">Log in or sign up</span>
     </Link>
   );
 }

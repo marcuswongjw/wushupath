@@ -247,7 +247,7 @@ export default async function ClubProfilePage({
         </section>
 
         {/* Main column: Group/Team Results + Individual Athletes */}
-        <div className="space-y-8">
+        <div className="min-w-0 space-y-8">
           {/* Group / Team Event Results */}
           {filteredGroupResults.length > 0 ? (
             <section>
@@ -321,12 +321,14 @@ export default async function ClubProfilePage({
               No individual athlete entries recorded for this selection.
             </div>
           ) : (
-            <div className="mt-3 overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+            <div className="mt-3 overflow-x-auto rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
               <table className="w-full text-sm">
                 <thead className="bg-[var(--wp-color-canvas)] text-left text-xs text-[var(--wp-color-slate)]">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Athlete</th>
-                    <th className="py-2.5 font-medium">Year(s)</th>
+                    <th className="hidden py-2.5 font-medium sm:table-cell">
+                      Year(s)
+                    </th>
                     <th className="hidden py-2.5 text-right font-medium sm:table-cell">
                       Events
                     </th>
@@ -359,8 +361,11 @@ export default async function ClubProfilePage({
                             (b. {a.cohortYear})
                           </span>
                         ) : null}
+                        <span className="mt-0.5 block text-[11px] text-[var(--wp-color-slate)] sm:hidden">
+                          {formatYearSpan(a.years)} · {a.eventCount} events
+                        </span>
                       </td>
-                      <td className="py-3">
+                      <td className="hidden py-3 sm:table-cell">
                         <span className="rounded-md bg-[var(--wp-color-canvas)] px-2 py-0.5 text-xs font-medium text-[var(--wp-color-ink)]">
                           {formatYearSpan(a.years)}
                         </span>
@@ -368,7 +373,7 @@ export default async function ClubProfilePage({
                       <td className="hidden py-3 text-right text-[var(--wp-color-slate)] sm:table-cell">
                         {a.eventCount}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="whitespace-nowrap py-3 text-right">
                         <div className="inline-flex items-center gap-1 text-xs">
                           {a.gold > 0 ? (
                             <span className="rounded-full bg-[var(--wp-color-gold-mist)] px-1.5 py-0.5 font-semibold text-[var(--wp-color-gold)]">

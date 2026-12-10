@@ -367,7 +367,7 @@ export default async function CompetitionScorecardPage({
           {/* Event picker */}
           <nav
             aria-label="Events"
-            className="flex gap-2 overflow-x-auto pb-2 md:max-h-[75vh] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pr-1"
+            className="flex min-w-0 gap-2 overflow-x-auto pb-2 md:max-h-[75vh] md:flex-col md:overflow-y-auto md:overflow-x-visible md:pr-1"
           >
             <p className="hidden px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--wp-color-slate)] md:block">
               {filteredEvents.length} matching{" "}
@@ -402,7 +402,7 @@ export default async function CompetitionScorecardPage({
           </nav>
 
           {/* Scorecard */}
-          <section className="overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+          <section className="min-w-0 overflow-hidden rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wp-color-veil)] px-5 py-4">
               <div>
                 <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
