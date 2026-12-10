@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 const VALID_ROLES = new Set(["athlete", "parent", "coach", "superadmin"]);
 
@@ -67,6 +67,16 @@ export async function PATCH(
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "user.update",
+    targetType: "profile",
+    targetId: id,
+    summary: `Updated user ${id}${body.role ? ` (role -> ${body.role})` : ""}`,
+    metadata: body as Record<string, unknown>,
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -90,6 +100,15 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "user.delete",
+    targetType: "profile",
+    targetId: id,
+    summary: `Deleted user account ${id}`,
+  });
 
   return NextResponse.json({ ok: true });
 }

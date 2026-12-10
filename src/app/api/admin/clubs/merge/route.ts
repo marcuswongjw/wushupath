@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
 
   let body: { sourceId?: string; targetId?: string };
   try {
@@ -29,6 +29,16 @@ export async function POST(request: Request) {
     const status = error.code === "P0002" ? 404 : 400;
     return NextResponse.json({ error: error.message }, { status });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "club.merge",
+    targetType: "school_club",
+    targetId: body.targetId,
+    summary: `Merged duplicate club ${body.sourceId} -> ${data?.targetSlug ?? body.targetId} (${data?.resultsMoved ?? 0} results moved)`,
+    metadata: data ?? undefined,
+  });
 
   return NextResponse.json(data);
 }

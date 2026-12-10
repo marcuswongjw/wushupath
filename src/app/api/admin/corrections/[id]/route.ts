@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 export async function PATCH(
   request: Request,
@@ -50,6 +50,16 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: `correction.${body.status}`,
+    targetType: "correction_request",
+    targetId: id,
+    summary: `Marked correction request ${id} as ${body.status}`,
+    metadata: updates as Record<string, unknown>,
+  });
 
   return NextResponse.json({ ok: true });
 }

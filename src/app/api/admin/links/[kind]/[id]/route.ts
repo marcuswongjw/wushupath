@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 export async function PATCH(
   request: Request,
@@ -7,7 +7,7 @@ export async function PATCH(
 ) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
   const { kind, id } = await context.params;
 
   let body: { status?: string; schoolClubId?: string | null };
@@ -35,6 +35,14 @@ export async function PATCH(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.update.parent",
+      targetType: "family_connection",
+      targetId: id,
+      summary: `Updated parent link ${id} status -> ${body.status}`,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -50,6 +58,14 @@ export async function PATCH(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.update.coach",
+      targetType: "coach_squad_member",
+      targetId: id,
+      summary: `Updated coach link ${id} club -> ${clubId ?? "none"}`,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -65,7 +81,7 @@ export async function DELETE(
 ) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
   const { kind, id } = await context.params;
 
   if (kind === "self") {
@@ -79,6 +95,14 @@ export async function DELETE(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.delete.self",
+      targetType: "athlete",
+      targetId: id,
+      summary: `Unlinked self owner from athlete ${id}`,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -90,6 +114,14 @@ export async function DELETE(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.delete.parent",
+      targetType: "family_connection",
+      targetId: id,
+      summary: `Deleted parent link ${id}`,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -101,6 +133,14 @@ export async function DELETE(
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.delete.coach",
+      targetType: "coach_squad_member",
+      targetId: id,
+      summary: `Deleted coach link ${id}`,
+    });
     return NextResponse.json({ ok: true });
   }
 

@@ -27,6 +27,11 @@ import {
   AdminInboxManager,
   type AdminCorrectionItem,
 } from "@/components/AdminInboxManager";
+import { AdminAuditLog, type AdminAuditItem } from "@/components/AdminAuditLog";
+import {
+  AdminDataHealth,
+  type AdminHealthReport,
+} from "@/components/AdminDataHealth";
 
 export const metadata = {
   title: "Admin Workspace — WushuPath",
@@ -39,7 +44,9 @@ type AdminTab =
   | "athletes"
   | "clubs"
   | "competitions"
-  | "inbox";
+  | "inbox"
+  | "health"
+  | "audit";
 
 export default async function AdminPage({
   searchParams,
@@ -72,7 +79,9 @@ export default async function AdminPage({
     rawTab === "athletes" ||
     rawTab === "clubs" ||
     rawTab === "competitions" ||
-    rawTab === "inbox"
+    rawTab === "inbox" ||
+    rawTab === "health" ||
+    rawTab === "audit"
       ? rawTab
       : "claims";
 
@@ -127,6 +136,8 @@ export default async function AdminPage({
   let userItems: AdminUserItem[] = [];
   let competitionsList: AdminCompetitionItem[] = [];
   let inboxItems: AdminCorrectionItem[] = [];
+  let auditLogs: AdminAuditItem[] = [];
+  let healthReport: AdminHealthReport | null = null;
 
   if (activeTab === "claims") {
     const { data: claimsData } = await admin
@@ -350,6 +361,31 @@ export default async function AdminPage({
     }));
   }
 
+  if (activeTab === "health") {
+    const { data: report } = await admin.rpc("get_admin_data_health");
+    if (report) {
+      healthReport = report as AdminHealthReport;
+    }
+  }
+
+  if (activeTab === "audit") {
+    const { data: logRows } = await admin
+      .from("admin_audit_logs")
+      .select("id, actor_email, action, target_type, target_id, summary, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    auditLogs = (logRows || []).map((r) => ({
+      id: r.id,
+      actorEmail: r.actor_email ?? null,
+      action: r.action,
+      targetType: r.target_type,
+      targetId: r.target_id ?? null,
+      summary: r.summary,
+      createdAt: r.created_at,
+    }));
+  }
+
   const tabs: Array<{ id: AdminTab; label: string; badge?: number }> = [
     { id: "claims", label: "Profile Claims", badge: pendingCount },
     { id: "links", label: "Linked Accounts", badge: totalActiveLinks },
@@ -358,6 +394,8 @@ export default async function AdminPage({
     { id: "clubs", label: "Clubs & Merge" },
     { id: "competitions", label: "Competitions & Results" },
     { id: "inbox", label: "Corrections Inbox", badge: openInboxCount },
+    { id: "health", label: "Data Health" },
+    { id: "audit", label: "Audit Log" },
   ];
 
   return (
@@ -500,6 +538,12 @@ export default async function AdminPage({
       ) : null}
 
       {activeTab === "inbox" ? <AdminInboxManager items={inboxItems} /> : null}
+
+      {activeTab === "health" && healthReport ? (
+        <AdminDataHealth report={healthReport} />
+      ) : null}
+
+      {activeTab === "audit" ? <AdminAuditLog logs={auditLogs} /> : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logAdminAction } from "@/lib/admin-auth";
 
 export async function POST(
   request: Request,
@@ -54,6 +55,16 @@ export async function POST(
       error.code === "P0002" ? 404 : error.code === "23505" ? 409 : 400;
     return NextResponse.json({ error: error.message }, { status });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: `claim.${action}`,
+    targetType: "profile_claim",
+    targetId: id,
+    summary: `Claim ${action}d (status -> ${data?.status ?? action})`,
+    metadata: data ?? undefined,
+  });
 
   return NextResponse.json(data);
 }

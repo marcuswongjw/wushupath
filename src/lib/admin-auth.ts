@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,4 +28,31 @@ export async function requireSuperadmin() {
   }
 
   return { user, admin: createAdminClient() } as const;
+}
+
+export async function logAdminAction(
+  admin: SupabaseClient,
+  params: {
+    actorUserId: string;
+    actorEmail?: string | null;
+    action: string;
+    targetType: string;
+    targetId?: string | null;
+    summary: string;
+    metadata?: Record<string, unknown>;
+  }
+) {
+  try {
+    await admin.from("admin_audit_logs").insert({
+      actor_user_id: params.actorUserId,
+      actor_email: params.actorEmail ?? null,
+      action: params.action,
+      target_type: params.targetType,
+      target_id: params.targetId ?? null,
+      summary: params.summary,
+      metadata: params.metadata ?? null,
+    });
+  } catch {
+    // Best-effort audit logging; never fail the primary admin operation
+  }
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 export async function PATCH(
   request: Request,
@@ -7,7 +7,7 @@ export async function PATCH(
 ) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
   const { id } = await context.params;
 
   let body: {
@@ -83,6 +83,16 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "athlete.update",
+    targetType: "athlete",
+    targetId: id,
+    summary: `Edited athlete ${id}`,
+    metadata: updates as Record<string, unknown>,
+  });
 
   return NextResponse.json({ ok: true });
 }

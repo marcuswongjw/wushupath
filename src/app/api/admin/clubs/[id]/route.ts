@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 const VALID_ORG_TYPES = new Set([
   "moe_primary",
@@ -17,7 +17,7 @@ export async function PATCH(
 ) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
   const { id } = await context.params;
 
   let body: {
@@ -98,6 +98,16 @@ export async function PATCH(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "club.update",
+    targetType: "school_club",
+    targetId: id,
+    summary: `Edited club ${id}`,
+    metadata: updates as Record<string, unknown>,
+  });
 
   return NextResponse.json({ ok: true });
 }

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireSuperadmin } from "@/lib/admin-auth";
+import { logAdminAction, requireSuperadmin } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
   const auth = await requireSuperadmin();
   if ("error" in auth) return auth.error;
-  const { admin } = auth;
+  const { user, admin } = auth;
 
   let body: {
     userEmail?: string;
@@ -96,6 +96,14 @@ export async function POST(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.create.self",
+      targetType: "athlete",
+      targetId: athlete.id,
+      summary: `Linked self owner ${targetUserId} -> ${athlete.full_name}`,
+    });
     return NextResponse.json({ ok: true, kind: "self", athleteId: athlete.id });
   }
 
@@ -115,6 +123,14 @@ export async function POST(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    await logAdminAction(admin, {
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: "link.create.parent",
+      targetType: "family_connection",
+      targetId: data.id,
+      summary: `Linked parent ${targetUserId} -> ${athlete.full_name}`,
+    });
     return NextResponse.json({ ok: true, kind: "parent", id: data.id });
   }
 
@@ -138,5 +154,13 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+  await logAdminAction(admin, {
+    actorUserId: user.id,
+    actorEmail: user.email,
+    action: "link.create.coach",
+    targetType: "coach_squad_member",
+    targetId: data.id,
+    summary: `Linked coach ${targetUserId} -> ${athlete.full_name}`,
+  });
   return NextResponse.json({ ok: true, kind: "coach", id: data.id });
 }
