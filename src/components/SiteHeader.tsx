@@ -56,10 +56,10 @@ export function SiteHeader() {
             Schools &amp; Clubs
           </Link>
           <Link
-            href="/how-scoring-works"
+            href="/guide"
             className="transition-colors hover:text-[var(--wp-color-ink)]"
           >
-            Taolu Scoring
+            Guide
           </Link>
           <Link
             href="/calendar"

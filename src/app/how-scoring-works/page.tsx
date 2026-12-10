@@ -9,7 +9,13 @@ export const metadata = {
 export default function HowScoringWorksPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--wp-color-vermilion)]">
+      <Link
+        href="/guide"
+        className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+      >
+        ← Back to Wushu Guide
+      </Link>
+      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--wp-color-vermilion)]">
         Guide · 评分标准
       </p>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--wp-color-ink)]">
