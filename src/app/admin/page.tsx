@@ -32,12 +32,17 @@ import {
   AdminDataHealth,
   type AdminHealthReport,
 } from "@/components/AdminDataHealth";
+import {
+  AdminSiteStats,
+  type AdminSiteStatsData,
+} from "@/components/AdminSiteStats";
 
 export const metadata = {
   title: "Admin Workspace — WushuPath",
 };
 
 type AdminTab =
+  | "stats"
   | "claims"
   | "links"
   | "users"
@@ -74,6 +79,7 @@ export default async function AdminPage({
 
   const { tab: rawTab } = await searchParams;
   const activeTab: AdminTab =
+    rawTab === "stats" ||
     rawTab === "links" ||
     rawTab === "users" ||
     rawTab === "athletes" ||
@@ -87,44 +93,17 @@ export default async function AdminPage({
 
   const admin = createAdminClient();
 
-  // Lightweight overview counts
-  const [
-    pendingCountRes,
-    usersCountRes,
-    familyCountRes,
-    coachCountRes,
-    selfClaimedCountRes,
-    openInboxCountRes,
-  ] = await Promise.all([
-    admin
-      .from("profile_claims")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
-    admin.from("profiles").select("id", { count: "exact", head: true }),
-    admin
-      .from("family_connections")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "approved"),
-    admin
-      .from("coach_squad_members")
-      .select("id", { count: "exact", head: true }),
-    admin
-      .from("athletes")
-      .select("id", { count: "exact", head: true })
-      .not("claimed_by_user_id", "is", null),
-    admin
-      .from("correction_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "open"),
-  ]);
+  // Single fast RPC for both overview counters and Site Stats tab
+  const { data: siteStatsRaw } = await admin.rpc("get_admin_site_stats");
+  const siteStats = (siteStatsRaw ?? null) as AdminSiteStatsData | null;
 
-  const pendingCount = pendingCountRes.count ?? 0;
-  const usersCount = usersCountRes.count ?? 0;
+  const pendingCount = siteStats?.totals.claimsPending ?? 0;
+  const usersCount = siteStats?.totals.users ?? 0;
   const totalActiveLinks =
-    (familyCountRes.count ?? 0) +
-    (coachCountRes.count ?? 0) +
-    (selfClaimedCountRes.count ?? 0);
-  const openInboxCount = openInboxCountRes.count ?? 0;
+    (siteStats?.totals.approvedParentLinks ?? 0) +
+    (siteStats?.totals.coachSquadLinks ?? 0) +
+    (siteStats?.totals.claimedAthletes ?? 0);
+  const openInboxCount = siteStats?.totals.correctionsOpen ?? 0;
 
   // Tab-specific data
   let pendingClaims: AdminClaimItem[] = [];
@@ -387,6 +366,7 @@ export default async function AdminPage({
   }
 
   const tabs: Array<{ id: AdminTab; label: string; badge?: number }> = [
+    { id: "stats", label: "Site Stats" },
     { id: "claims", label: "Profile Claims", badge: pendingCount },
     { id: "links", label: "Linked Accounts", badge: totalActiveLinks },
     { id: "users", label: "Users & Roles", badge: usersCount },
@@ -458,10 +438,62 @@ export default async function AdminPage({
         ))}
       </dl>
 
+      {/* Compact live site stats bar */}
+      {siteStats ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/80 px-4 py-2.5 text-xs text-[var(--wp-color-slate)] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.competitions.toLocaleString()}
+              </strong>{" "}
+              competitions
+            </span>
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.events.toLocaleString()}
+              </strong>{" "}
+              events
+            </span>
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.athletes.toLocaleString()}
+              </strong>{" "}
+              athletes
+            </span>
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.results.toLocaleString()}
+              </strong>{" "}
+              results
+            </span>
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.clubs.toLocaleString()}
+              </strong>{" "}
+              clubs
+            </span>
+            <span>
+              <strong className="text-[var(--wp-color-ink)]">
+                {siteStats.totals.logbookEntries.toLocaleString()}
+              </strong>{" "}
+              logbooks
+            </span>
+          </div>
+          {activeTab !== "stats" ? (
+            <Link
+              href="/admin?tab=stats"
+              className="font-semibold text-[var(--wp-color-jade)] hover:underline"
+            >
+              Full site stats →
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Admin navigation tabs */}
       <nav
         aria-label="Admin sections"
-        className="mt-8 flex flex-wrap gap-2 border-b border-[var(--wp-color-veil)] pb-3"
+        className="mt-6 flex flex-wrap gap-2 border-b border-[var(--wp-color-veil)] pb-3"
       >
         {tabs.map((t) => {
           const isActive = activeTab === t.id;
@@ -493,6 +525,9 @@ export default async function AdminPage({
       </nav>
 
       {/* Active tab body */}
+      {activeTab === "stats" && siteStats ? (
+        <AdminSiteStats data={siteStats} />
+      ) : null}
       {activeTab === "claims" ? (
         <>
           <section className="mt-6">
