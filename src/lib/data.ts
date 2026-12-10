@@ -1343,6 +1343,19 @@ export async function getClubProfile(
   };
 }
 
+export interface OrgStandingRow {
+  slug: string;
+  name: string;
+  orgTypeRaw: string;
+  orgType: string;
+  entries: number;
+  athleteCount: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  totalMedals: number;
+}
+
 export interface PublicPlatformStats {
   totals: {
     competitions: number;
@@ -1352,18 +1365,23 @@ export interface PublicPlatformStats {
     clubs: number;
     disciplines: number;
   };
+  years: number[];
   competitions: CompetitionSummary[];
-  topClubs: Array<{
-    slug: string;
-    name: string;
-    resultCount: number;
-    gold: number;
-    silver: number;
-    bronze: number;
-  }>;
+  schools: OrgStandingRow[];
+  clubs: OrgStandingRow[];
 }
 
-export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
+const SCHOOL_ORG_TYPES = new Set([
+  "moe_primary",
+  "moe_secondary",
+  "moe_jc_ci",
+  "tertiary",
+]);
+
+export async function getPublicPlatformStats(filters?: {
+  year?: number | null;
+  competitionSlug?: string | null;
+}): Promise<PublicPlatformStats> {
   const sb = getPublicClient();
   if (!sb) {
     return {
@@ -1375,8 +1393,10 @@ export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
         clubs: 0,
         disciplines: 0,
       },
+      years: [],
       competitions: [],
-      topClubs: [],
+      schools: [],
+      clubs: [],
     };
   }
 
@@ -1388,7 +1408,7 @@ export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
     clubCount,
     discCount,
     competitions,
-    topClubsRes,
+    standingsRes,
   ] = await Promise.all([
     sb.from("competitions").select("id", { count: "exact", head: true }),
     sb.from("events").select("id", { count: "exact", head: true }),
@@ -1397,12 +1417,42 @@ export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
     sb.from("schools_clubs").select("id", { count: "exact", head: true }),
     sb.from("disciplines").select("id", { count: "exact", head: true }),
     getCompetitions(),
-    sb
-      .from("v_club_medal_tally")
-      .select("slug, name, result_count, gold, silver, bronze")
-      .order("result_count", { ascending: false })
-      .limit(15),
+    sb.rpc("get_public_org_standings", {
+      p_year: filters?.year ?? null,
+      p_competition_slug: filters?.competitionSlug ?? null,
+    }),
   ]);
+
+  const rows = (
+    (standingsRes.data || []) as Array<{
+      slug: string;
+      name: string;
+      org_type: string;
+      entries: number;
+      athlete_count: number;
+      gold: number;
+      silver: number;
+      bronze: number;
+      total_medals: number;
+    }>
+  ).map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    orgTypeRaw: r.org_type,
+    orgType: formatOrgType(r.org_type),
+    entries: Number(r.entries ?? 0),
+    athleteCount: Number(r.athlete_count ?? 0),
+    gold: Number(r.gold ?? 0),
+    silver: Number(r.silver ?? 0),
+    bronze: Number(r.bronze ?? 0),
+    totalMedals: Number(r.total_medals ?? 0),
+  }));
+
+  const schools = rows.filter((r) => SCHOOL_ORG_TYPES.has(r.orgTypeRaw));
+  const clubs = rows.filter((r) => !SCHOOL_ORG_TYPES.has(r.orgTypeRaw));
+  const years = [...new Set(competitions.map((c) => c.year))].sort(
+    (a, b) => b - a
+  );
 
   return {
     totals: {
@@ -1413,14 +1463,9 @@ export async function getPublicPlatformStats(): Promise<PublicPlatformStats> {
       clubs: clubCount.count ?? 0,
       disciplines: discCount.count ?? 0,
     },
+    years,
     competitions,
-    topClubs: (topClubsRes.data || []).map((c) => ({
-      slug: c.slug,
-      name: c.name,
-      resultCount: Number(c.result_count ?? 0),
-      gold: Number(c.gold ?? 0),
-      silver: Number(c.silver ?? 0),
-      bronze: Number(c.bronze ?? 0),
-    })),
+    schools,
+    clubs,
   };
 }

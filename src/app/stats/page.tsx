@@ -1,15 +1,182 @@
 import Link from "next/link";
-import { getPublicPlatformStats } from "@/lib/data";
+import { getPublicPlatformStats, type OrgStandingRow } from "@/lib/data";
 
 export const metadata = {
-  title: "Singapore Wushu Stats & Coverage — WushuPath",
+  title: "Singapore Wushu Stats & Standings — WushuPath",
   description:
-    "Live totals across imported Singapore Wushu competitions (NSG, Pesta Sukan, National Championships), top schools & clubs, and event coverage.",
+    "Complete Singapore Wushu medal tallies and participation stats across all MOE schools, Wushu academies & clubs, filterable by year or competition.",
 };
 export const revalidate = 60;
 
-export default async function PublicStatsPage() {
-  const { totals, competitions, topClubs } = await getPublicPlatformStats();
+function buildStatsHref(params: {
+  year?: number | null;
+  competition?: string | null;
+  level?: string | null;
+  sort?: string | null;
+}) {
+  const qs = new URLSearchParams();
+  if (params.competition) {
+    qs.set("competition", params.competition);
+  } else if (params.year) {
+    qs.set("year", String(params.year));
+  }
+  if (params.level && params.level !== "all") qs.set("level", params.level);
+  if (params.sort && params.sort !== "medals") qs.set("sort", params.sort);
+  const str = qs.toString();
+  return str ? `/stats?${str}` : "/stats";
+}
+
+function sortRows(rows: OrgStandingRow[], sort: "medals" | "entries") {
+  return [...rows].sort((a, b) => {
+    if (sort === "entries") {
+      return (
+        b.entries - a.entries ||
+        b.gold - a.gold ||
+        b.silver - a.silver ||
+        a.name.localeCompare(b.name)
+      );
+    }
+    return (
+      b.gold - a.gold ||
+      b.silver - a.silver ||
+      b.bronze - a.bronze ||
+      b.entries - a.entries ||
+      a.name.localeCompare(b.name)
+    );
+  });
+}
+
+function OrgStandingsTable({
+  rows,
+  clubLinkQuery,
+  emptyLabel,
+}: {
+  rows: OrgStandingRow[];
+  clubLinkQuery: string;
+  emptyLabel: string;
+}) {
+  if (rows.length === 0) {
+    return (
+      <div className="mt-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-6 text-sm text-[var(--wp-color-slate)]">
+        {emptyLabel}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 overflow-x-auto rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70 text-xs text-[var(--wp-color-slate)]">
+            <th className="w-12 px-4 py-2.5 font-medium">#</th>
+            <th className="py-2.5 font-medium">Organisation</th>
+            <th className="hidden py-2.5 font-medium sm:table-cell">Type</th>
+            <th className="py-2.5 text-right font-medium">Athletes</th>
+            <th className="py-2.5 text-right font-medium">Entries</th>
+            <th className="px-4 py-2.5 text-right font-medium">
+              Medals (G / S / B)
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--wp-color-veil)] tabular-nums">
+          {rows.map((r, idx) => (
+            <tr key={r.slug} className="hover:bg-[var(--wp-color-canvas)]/50">
+              <td className="px-4 py-2.5 text-xs font-semibold text-[var(--wp-color-slate)]">
+                {idx + 1}
+              </td>
+              <td className="py-2.5 font-semibold text-[var(--wp-color-ink)]">
+                <Link
+                  href={`/clubs/${r.slug}${clubLinkQuery}`}
+                  className="hover:text-[var(--wp-color-vermilion)] hover:underline"
+                >
+                  {r.name}
+                </Link>
+              </td>
+              <td className="hidden py-2.5 text-xs text-[var(--wp-color-slate)] sm:table-cell">
+                {r.orgType}
+              </td>
+              <td className="py-2.5 text-right text-xs text-[var(--wp-color-slate)]">
+                {r.athleteCount.toLocaleString()}
+              </td>
+              <td className="py-2.5 text-right text-xs font-semibold text-[var(--wp-color-ink)]">
+                {r.entries.toLocaleString()}
+              </td>
+              <td className="px-4 py-2.5 text-right text-xs">
+                <span className="font-semibold text-[var(--wp-color-gold)]">
+                  {r.gold}G
+                </span>{" "}
+                ·{" "}
+                <span className="font-semibold text-slate-600">
+                  {r.silver}S
+                </span>{" "}
+                ·{" "}
+                <span className="font-semibold text-orange-800">
+                  {r.bronze}B
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default async function PublicStatsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    year?: string;
+    competition?: string;
+    level?: string;
+    sort?: string;
+  }>;
+}) {
+  const {
+    year: yearParam,
+    competition: compParam,
+    level = "all",
+    sort: sortParam = "medals",
+  } = await searchParams;
+
+  const activeCompetition = compParam?.trim() || null;
+  const activeYear =
+    !activeCompetition && yearParam && /^\d{4}$/.test(yearParam)
+      ? Number(yearParam)
+      : null;
+  const activeSort: "medals" | "entries" =
+    sortParam === "entries" ? "entries" : "medals";
+
+  const { totals, years, competitions, schools, clubs } =
+    await getPublicPlatformStats({
+      year: activeYear,
+      competitionSlug: activeCompetition,
+    });
+
+  const activeCompObj = activeCompetition
+    ? competitions.find((c) => c.slug === activeCompetition) ?? null
+    : null;
+
+  const filteredSchools = sortRows(
+    level && level !== "all"
+      ? schools.filter((s) => s.orgTypeRaw === level)
+      : schools,
+    activeSort
+  );
+  const sortedClubs = sortRows(clubs, activeSort);
+
+  // Preserve filter when clicking through to a school/club page
+  const clubLinkQuery = activeCompetition
+    ? `?competition=${encodeURIComponent(activeCompetition)}`
+    : activeYear
+      ? `?year=${activeYear}`
+      : "";
+
+  const scopeLabel = activeCompObj
+    ? activeCompObj.name
+    : activeYear
+      ? `${activeYear} season`
+      : "All-time";
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -17,12 +184,12 @@ export default async function PublicStatsPage() {
         Community Statistics · 数据总览
       </p>
       <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--wp-color-ink)]">
-        Singapore Wushu Coverage &amp; Stats
+        Singapore Wushu Coverage &amp; Standings
       </h1>
       <p className="mt-1.5 max-w-2xl text-sm text-[var(--wp-color-slate)]">
-        Live totals from imported official scorecards across National School
-        Games (NSG), Pesta Sukan, and the Singapore National Wushu
-        Championships.
+        Complete medal tallies and participation counts across all MOE schools
+        and Wushu academies &amp; clubs, filterable by year or individual
+        competition.
       </p>
 
       {/* Public Totals */}
@@ -48,7 +215,168 @@ export default async function PublicStatsPage() {
         ))}
       </dl>
 
-      {/* Competition Coverage */}
+      {/* Unified Filter Bar (Year, Competition, Sort) */}
+      <div className="mt-8 space-y-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-5 shadow-[var(--wp-shadow-sm)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--wp-color-ink)]">
+            Filter Standings · Showing {scopeLabel}
+          </p>
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-[var(--wp-color-slate)]">Sort by:</span>
+            {(
+              [
+                ["medals", "Medals (G/S/B)"],
+                ["entries", "Entries"],
+              ] as const
+            ).map(([k, lbl]) => (
+              <Link
+                key={k}
+                href={buildStatsHref({
+                  year: activeYear,
+                  competition: activeCompetition,
+                  level,
+                  sort: k,
+                })}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  activeSort === k
+                    ? "bg-[var(--wp-color-jade)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                {lbl}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Year pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--wp-color-slate)]">
+            Year:
+          </span>
+          <Link
+            href={buildStatsHref({ level, sort: activeSort })}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+              !activeYear && !activeCompetition
+                ? "bg-[var(--wp-color-ink)] text-white"
+                : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+            }`}
+          >
+            All time
+          </Link>
+          {years.map((yr) => (
+            <Link
+              key={yr}
+              href={buildStatsHref({ year: yr, level, sort: activeSort })}
+              className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                activeYear === yr
+                  ? "bg-[var(--wp-color-ink)] text-white"
+                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+              }`}
+            >
+              {yr}
+            </Link>
+          ))}
+        </div>
+
+        {/* Competition pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--wp-color-slate)]">
+            Competition:
+          </span>
+          {competitions.map((comp) => (
+            <Link
+              key={comp.slug}
+              href={buildStatsHref({
+                competition: comp.slug,
+                level,
+                sort: activeSort,
+              })}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                activeCompetition === comp.slug
+                  ? "bg-[var(--wp-color-vermilion)] text-white"
+                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+              }`}
+            >
+              {comp.name}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 1: All Schools */}
+      <section className="mt-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Schools ({filteredSchools.length})
+            </h2>
+            <p className="text-xs text-[var(--wp-color-slate)]">
+              MOE Primary, Secondary, JC/CI, and Tertiary teams · {scopeLabel}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ["all", "All schools"],
+              ["moe_primary", "MOE Primary"],
+              ["moe_secondary", "MOE Secondary"],
+              ["moe_jc_ci", "MOE JC / CI"],
+            ].map(([k, lbl]) => (
+              <Link
+                key={k}
+                href={buildStatsHref({
+                  year: activeYear,
+                  competition: activeCompetition,
+                  level: k,
+                  sort: activeSort,
+                })}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  level === k
+                    ? "bg-[var(--wp-color-ink)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                {lbl}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <OrgStandingsTable
+          rows={filteredSchools}
+          clubLinkQuery={clubLinkQuery}
+          emptyLabel="No school results recorded for this filter."
+        />
+      </section>
+
+      {/* Section 2: All Wushu Academies & Clubs */}
+      <section className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
+              Wushu Academies &amp; Clubs ({sortedClubs.length})
+            </h2>
+            <p className="text-xs text-[var(--wp-color-slate)]">
+              Private Wushu academies, martial arts associations, and community
+              clubs · {scopeLabel}
+            </p>
+          </div>
+          <Link
+            href="/clubs?type=academy_club"
+            className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+          >
+            Browse directory →
+          </Link>
+        </div>
+
+        <OrgStandingsTable
+          rows={sortedClubs}
+          clubLinkQuery={clubLinkQuery}
+          emptyLabel="No Wushu academy or club results recorded for this filter."
+        />
+      </section>
+
+      {/* Section 3: Competition Coverage */}
       <section className="mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
@@ -95,65 +423,6 @@ export default async function PublicStatsPage() {
                   </td>
                   <td className="px-4 py-3 text-right font-display font-bold text-[var(--wp-color-ink)]">
                     {c.totalEntries.toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Top Schools & Clubs */}
-      <section className="mt-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-bold text-[var(--wp-color-ink)]">
-            Top 15 Schools &amp; Clubs by Participation
-          </h2>
-          <Link
-            href="/clubs"
-            className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
-          >
-            All schools &amp; clubs →
-          </Link>
-        </div>
-
-        <div className="mt-3 overflow-x-auto rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] shadow-[var(--wp-shadow-sm)]">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/70 text-xs text-[var(--wp-color-slate)]">
-                <th className="px-4 py-2.5 font-medium">School / Club</th>
-                <th className="py-2.5 text-right font-medium">Entries</th>
-                <th className="px-4 py-2.5 text-right font-medium">
-                  All-Time Medals (G / S / B)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--wp-color-veil)] tabular-nums">
-              {topClubs.map((cl) => (
-                <tr key={cl.slug} className="hover:bg-[var(--wp-color-canvas)]/50">
-                  <td className="px-4 py-3 font-semibold text-[var(--wp-color-ink)]">
-                    <Link
-                      href={`/clubs/${cl.slug}`}
-                      className="hover:text-[var(--wp-color-vermilion)] hover:underline"
-                    >
-                      {cl.name}
-                    </Link>
-                  </td>
-                  <td className="py-3 text-right text-xs font-semibold text-[var(--wp-color-ink)]">
-                    {cl.resultCount.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 text-right text-xs">
-                    <span className="font-semibold text-[var(--wp-color-gold)]">
-                      {cl.gold}G
-                    </span>{" "}
-                    ·{" "}
-                    <span className="font-semibold text-slate-600">
-                      {cl.silver}S
-                    </span>{" "}
-                    ·{" "}
-                    <span className="font-semibold text-orange-800">
-                      {cl.bronze}B
-                    </span>
                   </td>
                 </tr>
               ))}
