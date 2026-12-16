@@ -297,12 +297,20 @@ export default async function ParentWorkspacePage() {
                         {a.cohort_year ? ` · Born ${a.cohort_year}` : ""}
                       </p>
                     </div>
-                    <Link
-                      href={`/athletes/${a.handle}`}
-                      className="shrink-0 rounded-lg border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] hover:bg-white"
-                    >
-                      View / Edit →
-                    </Link>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/athletes/${a.handle}/portfolio`}
+                        className="rounded-lg bg-[var(--wp-color-ink)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--wp-color-vermilion)]"
+                      >
+                        DSA PDF
+                      </Link>
+                      <Link
+                        href={`/athletes/${a.handle}`}
+                        className="rounded-lg border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] hover:bg-white"
+                      >
+                        View / Edit →
+                      </Link>
+                    </div>
                   </div>
 
                   {elig ? (
