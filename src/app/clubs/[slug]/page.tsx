@@ -94,6 +94,16 @@ export default async function ClubProfilePage({
                 {club.chineseName}
               </p>
             ) : null}
+            {club.websiteUrl ? (
+              <a
+                href={club.websiteUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1.5 inline-block text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+              >
+                Official website ↗
+              </a>
+            ) : null}
           </div>
 
           {/* Medal pills */}

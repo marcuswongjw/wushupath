@@ -424,6 +424,46 @@ export default async function CompetitionScorecardPage({
               </span>
             </div>
 
+            {(() => {
+              const scored = event.results
+                .map((r) => (r.finalScore ? Number(r.finalScore) : NaN))
+                .filter((n) => Number.isFinite(n))
+                .sort((a, b) => b - a);
+              if (scored.length < 3) return null;
+              const goldScore = scored[0];
+              const podiumCutoff = scored[2];
+              const mid = Math.floor(scored.length / 2);
+              const medianScore =
+                scored.length % 2 === 0
+                  ? (scored[mid - 1] + scored[mid]) / 2
+                  : scored[mid];
+              return (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)]/60 px-5 py-2.5 text-xs tabular-nums text-[var(--wp-color-slate)]">
+                  <span className="font-semibold uppercase tracking-wider text-[11px]">
+                    Event benchmarks:
+                  </span>
+                  <span>
+                    Gold{" "}
+                    <strong className="text-[var(--wp-color-gold)]">
+                      {goldScore.toFixed(3)}
+                    </strong>
+                  </span>
+                  <span>
+                    Podium cutoff (3rd){" "}
+                    <strong className="text-[var(--wp-color-jade)]">
+                      {podiumCutoff.toFixed(3)}
+                    </strong>
+                  </span>
+                  <span>
+                    Median{" "}
+                    <strong className="text-[var(--wp-color-ink)]">
+                      {medianScore.toFixed(3)}
+                    </strong>
+                  </span>
+                </div>
+              );
+            })()}
+
             {/* Desktop table */}
             <table className="hidden w-full text-sm md:table">
               <thead className="bg-[var(--wp-color-canvas)] text-left text-xs text-[var(--wp-color-slate)]">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthControls } from "./AuthControls";
+import { GlobalSearchModal } from "./GlobalSearchModal";
 import { MobileNavMenu } from "./MobileNavMenu";
 
 export function SiteHeader() {
@@ -73,8 +74,9 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        {/* Auth / Workspace CTA + Mobile Menu */}
-        <div className="flex items-center gap-2.5">
+        {/* Search + Auth / Workspace CTA + Mobile Menu */}
+        <div className="flex items-center gap-2">
+          <GlobalSearchModal />
           <AuthControls />
           <MobileNavMenu />
         </div>
