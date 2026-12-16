@@ -334,12 +334,6 @@ export default function GuidePage() {
                 time or boundary deductions.
               </p>
             </div>
-            <Link
-              href="/how-scoring-works"
-              className="shrink-0 rounded-lg bg-[var(--wp-color-ink)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--wp-color-vermilion)]"
-            >
-              Read full scoring guide →
-            </Link>
           </div>
         </div>
       </section>

@@ -16,7 +16,7 @@ export function SiteFooter() {
             </div>
             <p className="mt-1 text-xs text-[var(--wp-color-slate)]">
               Independent Singapore Wushu results, athlete progression, and
-              training logbooks. Not an official MOE or SWDLDF site.
+              training logbooks.
             </p>
           </div>
 
@@ -35,9 +35,6 @@ export function SiteFooter() {
             </Link>
             <Link href="/guide" className="hover:text-[var(--wp-color-ink)]">
               Wushu Guide
-            </Link>
-            <Link href="/how-scoring-works" className="hover:text-[var(--wp-color-ink)]">
-              How Scoring Works
             </Link>
             <Link href="/calendar" className="hover:text-[var(--wp-color-ink)]">
               Calendar

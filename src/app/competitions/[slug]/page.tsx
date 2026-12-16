@@ -603,10 +603,10 @@ export default async function CompetitionScorecardPage({
                 ? "A = quality of movement (max 5.000) · B = overall performance (max 3.000) · C = difficulty / Nandu (max 2.000)."
                 : "Final scores imported directly from the official competition result sheet."}{" "}
               <Link
-                href="/how-scoring-works"
+                href="/guide"
                 className="font-semibold text-[var(--wp-color-jade)] underline"
               >
-                How scoring works
+                Wushu guide
               </Link>
             </p>
           </section>

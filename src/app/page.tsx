@@ -35,11 +35,8 @@ export default async function HomePage() {
       <section className="border-b border-[var(--wp-color-veil)] bg-[var(--wp-color-card)]">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.3fr_1fr] md:py-20">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--wp-color-vermilion)]">
-              Singapore Wushu results &amp; athlete profiles
-            </p>
-            <h1 className="mt-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-[var(--wp-color-ink)] sm:text-5xl">
-              A clearer view of your Wushu journey.
+            <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight text-[var(--wp-color-ink)] sm:text-5xl">
+              A clearer view of your Wushu journey in Singapore.
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--wp-color-slate)]">
               NSG, Pesta Sukan and National Championship results, club &amp;
