@@ -8,6 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/competitions",
     "/athletes",
+    "/rankings",
     "/clubs",
     "/stats",
     "/guide",

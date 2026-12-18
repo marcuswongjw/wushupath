@@ -7,17 +7,19 @@ import {
   getTopClubStandings,
 } from "@/lib/data";
 import { SourceBadge } from "@/components/ui";
+import { getHomepageSpotlight } from "@/lib/rankings";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [stats, competitions, featured, spotlights, standingsData] =
+  const [stats, competitions, featured, spotlights, standingsData, rankingSpotlight] =
     await Promise.all([
       getSiteStats(),
       getCompetitions(),
       getFeaturedAthlete(),
       getFeaturedAthletes(3),
       getTopClubStandings(),
+      getHomepageSpotlight(),
     ]);
 
   const recent = competitions.slice(0, 3);
@@ -259,6 +261,128 @@ export default async function HomePage() {
                 </Link>
               );
             })}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Top Performers & Rising Stars teaser */}
+      {rankingSpotlight.topLeaders.length > 0 ||
+      rankingSpotlight.topClimbers.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-[var(--wp-color-ink)]">
+                {rankingSpotlight.latestYear} Top Performers &amp; Rising Stars
+              </h2>
+              <p className="mt-1 text-sm text-[var(--wp-color-slate)]">
+                Objective season medal leaders and fastest multi-year score climbers (2023–2026).
+              </p>
+            </div>
+            <Link
+              href="/rankings"
+              className="text-sm font-semibold text-[var(--wp-color-jade)] hover:underline"
+            >
+              View full rankings →
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            <div className="rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-5 shadow-[var(--wp-shadow-sm)]">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--wp-color-ink)]">
+                  {rankingSpotlight.latestYear} Medal Leaders
+                </h3>
+                <Link
+                  href="/rankings"
+                  className="text-xs font-semibold text-[var(--wp-color-vermilion)] hover:underline"
+                >
+                  Filter by track →
+                </Link>
+              </div>
+              <ol className="mt-3 divide-y divide-[var(--wp-color-veil)]">
+                {rankingSpotlight.topLeaders.map((l, idx) => (
+                  <li key={l.handle} className="py-2.5 first:pt-1 last:pb-0">
+                    <Link
+                      href={`/athletes/${l.handle}`}
+                      className="flex items-center justify-between gap-3 group"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="w-5 text-xs font-bold tabular-nums text-[var(--wp-color-slate)]">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--wp-color-ink)] group-hover:text-[var(--wp-color-vermilion)]">
+                            {l.fullName}
+                          </p>
+                          <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                            {l.schoolName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
+                        <span className="rounded-md bg-[var(--wp-color-gold-mist)] px-2 py-0.5 font-bold text-[var(--wp-color-gold)]">
+                          {l.gold}G
+                        </span>
+                        {l.silver > 0 ? (
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+                            {l.silver}S
+                          </span>
+                        ) : null}
+                        {l.bronze > 0 ? (
+                          <span className="rounded-md bg-orange-50 px-1.5 py-0.5 font-semibold text-orange-800">
+                            {l.bronze}B
+                          </span>
+                        ) : null}
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-5 shadow-[var(--wp-shadow-sm)]">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--wp-color-ink)]">
+                  Rising Stars · Fastest Climbers
+                </h3>
+                <Link
+                  href="/rankings"
+                  className="text-xs font-semibold text-[var(--wp-color-jade)] hover:underline"
+                >
+                  See all rising stars →
+                </Link>
+              </div>
+              <ol className="mt-3 divide-y divide-[var(--wp-color-veil)]">
+                {rankingSpotlight.topClimbers.map((c) => (
+                  <li
+                    key={`${c.handle}-${c.disciplineName}`}
+                    className="py-2.5 first:pt-1 last:pb-0"
+                  >
+                    <Link
+                      href={`/athletes/${c.handle}`}
+                      className="flex items-center justify-between gap-3 group"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[var(--wp-color-ink)] group-hover:text-[var(--wp-color-vermilion)]">
+                          {c.fullName}
+                        </p>
+                        <p className="truncate text-xs text-[var(--wp-color-slate)]">
+                          {c.disciplineName} · {c.fromYear}→{c.toYear}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <span className="rounded-full bg-[var(--wp-color-jade-mist)] px-2 py-0.5 text-xs font-extrabold text-[var(--wp-color-jade-deep)]">
+                          +{c.gain.toFixed(2)}
+                        </span>
+                        <p className="mt-0.5 text-[11px] text-[var(--wp-color-slate)]">
+                          {c.fromScore.toFixed(2)} → {c.toScore.toFixed(2)}
+                        </p>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </section>
       ) : null}

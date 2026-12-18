@@ -221,6 +221,9 @@ export interface AthleteProfileDetail extends Omit<SampleAthlete, "history" | "c
       schoolName?: string;
       schoolSlug?: string | null;
       family?: string;
+      fieldSize?: number;
+      fieldMedian?: string;
+      topPercent?: number;
     }
   >;
 }
@@ -883,9 +886,45 @@ export async function getAthleteProfile(
   const { data: resRows } = await sb
     .from("results")
     .select(
-      "rank, medal, score_a, score_b, score_c, final_score, status, raw_school_name, schools_clubs(slug, name, org_type), events(slug, name, division, scheduled_date, disciplines(name, chinese_name, family), competitions(slug, name, year, start_date))"
+      "event_id, rank, medal, score_a, score_b, score_c, final_score, status, raw_school_name, schools_clubs(slug, name, org_type), events(slug, name, division, scheduled_date, disciplines(name, chinese_name, family), competitions(slug, name, year, start_date))"
     )
     .eq("athlete_id", ath.id);
+
+  // Fetch field score distributions for all events this athlete competed in (single compact query)
+  const eventIds = [
+    ...new Set(
+      (resRows || [])
+        .map((r) => (r as { event_id?: string }).event_id)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+  const eventFieldStats = new Map<string, { size: number; median: string }>();
+  if (eventIds.length > 0) {
+    const { data: fieldRows } = await sb
+      .from("results")
+      .select("event_id, final_score")
+      .in("event_id", eventIds)
+      .eq("status", "scored")
+      .not("final_score", "is", null);
+
+    const grouped = new Map<string, number[]>();
+    for (const fr of fieldRows || []) {
+      const eid = fr.event_id as string;
+      const sc = Number(fr.final_score);
+      if (Number.isNaN(sc)) continue;
+      const arr = grouped.get(eid) ?? [];
+      arr.push(sc);
+      grouped.set(eid, arr);
+    }
+    for (const [eid, arr] of grouped.entries()) {
+      arr.sort((x, y) => x - y);
+      const n = arr.length;
+      if (n === 0) continue;
+      const mid = Math.floor(n / 2);
+      const med = n % 2 === 1 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
+      eventFieldStats.set(eid, { size: n, median: med.toFixed(2) });
+    }
+  }
 
   const curClub = Array.isArray(ath.schools_clubs)
     ? ath.schools_clubs[0]
@@ -962,6 +1001,13 @@ export async function getAthleteProfile(
 
     const finalStr = r.final_score ? Number(r.final_score).toFixed(3) : "—";
     const eventDate = ev.scheduled_date ?? comp?.start_date ?? `${year}-01-01`;
+    const eventId = (r as { event_id?: string }).event_id;
+    const fStats = eventId ? eventFieldStats.get(eventId) : undefined;
+    const rankNum = r.rank ?? 0;
+    const topPercent =
+      fStats && fStats.size >= 5 && rankNum > 0 && r.final_score
+        ? Math.min(100, Math.max(1, Math.round((rankNum / fStats.size) * 100)))
+        : undefined;
     history.push({
       year,
       eventDate,
@@ -971,7 +1017,7 @@ export async function getAthleteProfile(
       eventSlug: ev.slug,
       eventName: ev.name,
       division: ev.division,
-      rank: r.rank ?? 0,
+      rank: rankNum,
       medal:
         r.medal === "gold" || r.medal === "silver" || r.medal === "bronze"
           ? r.medal
@@ -983,6 +1029,9 @@ export async function getAthleteProfile(
       schoolName: affName ?? undefined,
       schoolSlug: resClubObj?.slug ?? null,
       family: disc?.family,
+      fieldSize: fStats?.size,
+      fieldMedian: fStats?.median,
+      topPercent,
     });
 
     if (r.final_score && disc?.name) {

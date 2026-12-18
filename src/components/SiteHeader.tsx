@@ -55,6 +55,12 @@ export function SiteHeader() {
             Athletes
           </Link>
           <Link
+            href="/rankings"
+            className="transition-colors hover:text-[var(--wp-color-ink)]"
+          >
+            Rankings
+          </Link>
+          <Link
             href="/clubs"
             className="transition-colors hover:text-[var(--wp-color-ink)]"
           >

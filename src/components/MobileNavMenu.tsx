@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 const NAV_LINKS = [
   { href: "/competitions", label: "Results" },
   { href: "/athletes", label: "Athletes" },
+  { href: "/rankings", label: "Rankings & Rising Stars" },
   { href: "/clubs", label: "Schools & Clubs" },
   { href: "/guide", label: "Guide" },
   { href: "/calendar", label: "Calendar" },

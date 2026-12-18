@@ -489,6 +489,24 @@ export default async function AthleteProfilePage({
                                   A {h.scoreA} · B {h.scoreB} · C {h.scoreC}
                                 </p>
                               ) : null}
+                              {h.topPercent !== undefined && h.fieldSize ? (
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+                                  <span
+                                    className={
+                                      h.topPercent <= 15
+                                        ? "rounded-md bg-[var(--wp-color-jade-mist)] px-1.5 py-0.5 font-semibold text-[var(--wp-color-jade-deep)]"
+                                        : "rounded-md bg-[var(--wp-color-canvas)] px-1.5 py-0.5 font-medium text-[var(--wp-color-slate)]"
+                                    }
+                                  >
+                                    Top {h.topPercent}%
+                                  </span>
+                                  {h.fieldMedian ? (
+                                    <span className="text-[var(--wp-color-slate)]">
+                                      Field median {h.fieldMedian} · n={h.fieldSize}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : null}
                             </div>
                             <div className="text-right">
                               <p className="font-display text-lg font-bold tabular-nums text-[var(--wp-color-ink)]">
