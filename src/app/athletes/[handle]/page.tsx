@@ -93,7 +93,7 @@ export default async function AthleteProfilePage({
             href={`/athletes/${a.handle}/portfolio`}
             className="rounded-lg border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] px-3 py-1.5 text-xs font-semibold text-[var(--wp-color-ink)] transition-colors hover:border-[var(--wp-color-vermilion)]/40 hover:text-[var(--wp-color-vermilion)]"
           >
-            DSA Portfolio / PDF
+            Portfolio / PDF
           </Link>
           <CopyProfileLink />
         </div>

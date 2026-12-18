@@ -68,7 +68,7 @@ export function PortfolioView({
               ← Back to {athlete.fullName}&apos;s profile
             </Link>
             <h1 className="mt-1 text-lg font-extrabold text-[var(--wp-color-ink)]">
-              DSA Portfolio &amp; PDF Export
+              Portfolio &amp; PDF Export
             </h1>
             <p className="text-xs text-[var(--wp-color-slate)]">
               Customize sections below, then click{" "}

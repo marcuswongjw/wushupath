@@ -382,10 +382,50 @@ export async function getCompetitions(): Promise<CompetitionSummary[]> {
   });
 }
 
+export type EventCategoryFilter =
+  | "barehand"
+  | "short_weapon"
+  | "long_weapon"
+  | "taiji"
+  | "group";
+
+export function matchesEventCategory(
+  eventName: string,
+  category: EventCategoryFilter
+): boolean {
+  const lower = eventName.toLowerCase();
+  const isGroup =
+    /\b(group|duilian|choreographed sparring)\b/.test(lower);
+  const isTaiji = /\btaiji/.test(lower);
+  const isShortWeapon =
+    /(daoshu|broadsword|jianshu|\bsword\b|nandao|nan dao|taijijian|taiji sword|taijishan|taiji fan|short weapon|double weapon)/.test(
+      lower
+    );
+  const isLongWeapon =
+    /(qiangshu|spear|gunshu|cudgel|nangun|nan gun|long weapon|soft weapon)/.test(
+      lower
+    );
+
+  switch (category) {
+    case "group":
+      return isGroup;
+    case "taiji":
+      return isTaiji && !isGroup;
+    case "short_weapon":
+      return isShortWeapon && !isGroup;
+    case "long_weapon":
+      return isLongWeapon && !isGroup;
+    case "barehand":
+      return !isGroup && !isShortWeapon && !isLongWeapon;
+    default:
+      return true;
+  }
+}
+
 export async function getCompetitionDetail(
   slug: string,
   eventSlug?: string,
-  filters?: { gender?: string; division?: string }
+  filters?: { gender?: string; division?: string; category?: string }
 ): Promise<CompetitionDetail | null> {
   const sb = getPublicClient();
   if (!sb) {
@@ -410,6 +450,11 @@ export async function getCompetitionDetail(
       if (
         filters?.division &&
         normalizeDivisionBucket(e.division) !== filters.division
+      )
+        return false;
+      if (
+        filters?.category &&
+        !matchesEventCategory(e.name, filters.category as EventCategoryFilter)
       )
         return false;
       return true;
@@ -496,6 +541,11 @@ export async function getCompetitionDetail(
     if (
       filters?.division &&
       normalizeDivisionBucket(e.division) !== filters.division
+    )
+      return false;
+    if (
+      filters?.category &&
+      !matchesEventCategory(e.name, filters.category as EventCategoryFilter)
     )
       return false;
     return true;

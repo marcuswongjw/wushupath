@@ -521,17 +521,17 @@ export function RankingsClient({ dataset }: { dataset: RankingsDataset }) {
           <section>
             <div>
               <h2 className="text-xl font-bold text-[var(--wp-color-ink)]">
-                Fastest Score Climbers (Same Routine · 2023–2026)
+                Fastest Score Climbers (Same Routine &amp; Competition · 2023–2026)
               </h2>
               <p className="mt-0.5 text-xs text-[var(--wp-color-slate)]">
-                Athletes with the largest verified year-on-year score improvement in the exact same canonical routine (active in 2025/2026, latest score ≥ 8.20).
+                Athletes with the largest verified year-on-year score improvement in the exact same routine within the same competition series (active in 2025/2026, latest score ≥ 8.20).
               </p>
             </div>
 
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {dataset.fastestClimbers.map((c) => (
                 <Link
-                  key={`${c.handle}-${c.disciplineName}`}
+                  key={`${c.handle}-${c.disciplineName}-${c.competitionSeries}`}
                   href={`/athletes/${c.handle}`}
                   className="group flex flex-col justify-between rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 shadow-[var(--wp-shadow-sm)] transition-all hover:border-[var(--wp-color-jade)]/50"
                 >
@@ -549,6 +549,9 @@ export function RankingsClient({ dataset }: { dataset: RankingsDataset }) {
                     </p>
                     <p className="mt-2 text-xs font-semibold text-[var(--wp-color-ink)]">
                       {c.disciplineName}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--wp-color-slate)]">
+                      {c.competitionSeries}
                     </p>
                   </div>
 

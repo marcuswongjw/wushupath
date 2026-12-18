@@ -367,7 +367,7 @@ export default async function HomePage() {
                           {c.fullName}
                         </p>
                         <p className="truncate text-xs text-[var(--wp-color-slate)]">
-                          {c.disciplineName} · {c.fromYear}→{c.toYear}
+                          {c.disciplineName} · {c.competitionSeries} ({c.fromYear}→{c.toYear})
                         </p>
                       </div>
                       <div className="shrink-0 text-right tabular-nums">

@@ -57,6 +57,7 @@ export interface FastestClimberEntry {
   schoolName: string;
   schoolSlug: string | null;
   disciplineName: string;
+  competitionSeries: string;
   fromYear: number;
   toYear: number;
   fromScore: number;
@@ -315,7 +316,7 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
     }
   >();
 
-  // 4) Climbers per (athleteId, disciplineId, year)
+  // 4) Climbers per (athleteId, disciplineId, competitionSeriesKey, year)
   const climberYearAcc = new Map<
     string,
     {
@@ -326,6 +327,8 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
       schoolSlug: string | null;
       disciplineId: string;
       disciplineName: string;
+      seriesKey: string;
+      seriesLabel: string;
       year: number;
       bestScore: number;
       bestRank: number | null;
@@ -478,9 +481,15 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
           };
         }
 
-        // 4. Climbers acc (scores >= 5.5 to avoid incomplete/faulted routines skewing delta)
+        // 4. Climbers acc: strictly same routine + same competition series across years (scores >= 5.5)
         if (score >= 5.5) {
-          const cKey = `${ath.id}:${disc.id}:${year}`;
+          const seriesKey = comp.slug.replace(/^\d{4}-/, "");
+          const seriesLabel = comp.name
+            .replace(/^\d{4}\s+/, "")
+            .replace(/National School Games/i, "NSG")
+            .replace(/Singapore National Wushu Championships/i, "National Championships")
+            .replace(/Pesta Sukan Wushu Championships/i, "Pesta Sukan");
+          const cKey = `${ath.id}:${disc.id}:${seriesKey}:${year}`;
           const prev = climberYearAcc.get(cKey);
           if (!prev || score > prev.bestScore) {
             climberYearAcc.set(cKey, {
@@ -491,6 +500,8 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
               schoolSlug,
               disciplineId: disc.id,
               disciplineName: disc.name,
+              seriesKey,
+              seriesLabel,
               year,
               bestScore: score,
               bestRank: rank,
@@ -621,16 +632,19 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
     };
   }
 
-  // Finalize Fastest Climbers
-  const byAthDisc = new Map<string, Array<(typeof climberYearAcc extends Map<string, infer V> ? V : never)>>();
+  // Finalize Fastest Climbers (strictly same routine in same competition series)
+  const byAthDiscSeries = new Map<
+    string,
+    Array<typeof climberYearAcc extends Map<string, infer V> ? V : never>
+  >();
   for (const row of climberYearAcc.values()) {
-    const k = `${row.athleteId}:${row.disciplineId}`;
-    const arr = byAthDisc.get(k) ?? [];
+    const k = `${row.athleteId}:${row.disciplineId}:${row.seriesKey}`;
+    const arr = byAthDiscSeries.get(k) ?? [];
     arr.push(row);
-    byAthDisc.set(k, arr);
+    byAthDiscSeries.set(k, arr);
   }
   const bestClimberByAth = new Map<string, FastestClimberEntry>();
-  for (const arr of byAthDisc.values()) {
+  for (const arr of byAthDiscSeries.values()) {
     if (arr.length < 2) continue;
     arr.sort((a, b) => a.year - b.year);
     const first = arr[0];
@@ -644,6 +658,7 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
       schoolName: last.schoolName,
       schoolSlug: last.schoolSlug,
       disciplineName: last.disciplineName,
+      competitionSeries: last.seriesLabel,
       fromYear: first.year,
       toYear: last.year,
       fromScore: Number(first.bestScore.toFixed(2)),
@@ -717,7 +732,7 @@ async function computeRankingsDataset(): Promise<RankingsDataset> {
 
 export const getRankingsDataset = unstable_cache(
   computeRankingsDataset,
-  ["wushupath-rankings-dataset-v1"],
+  ["wushupath-rankings-dataset-v2"],
   { revalidate: 300, tags: ["rankings"] }
 );
 

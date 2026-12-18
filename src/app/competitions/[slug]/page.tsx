@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCompetitionDetail, normalizeDivisionBucket } from "@/lib/data";
+import {
+  getCompetitionDetail,
+  matchesEventCategory,
+  normalizeDivisionBucket,
+  type EventCategoryFilter,
+} from "@/lib/data";
 import { getCompetitionRules, getEventRuleHint } from "@/lib/competition-rules";
 import { AbcBreakdown, RankBadge, SourceBadge } from "@/components/ui";
 
@@ -29,6 +34,14 @@ const GENDER_LABELS: Record<string, string> = {
   mixed: "Mixed / Group",
 };
 
+const CATEGORY_OPTIONS: Array<{ id: EventCategoryFilter; label: string }> = [
+  { id: "barehand", label: "Barehand (Quanshu · 拳术)" },
+  { id: "short_weapon", label: "Short Weapons (短器械)" },
+  { id: "long_weapon", label: "Long Weapons (长器械)" },
+  { id: "taiji", label: "Taiji (太极)" },
+  { id: "group", label: "Group & Duilian (集体 / 对练)" },
+];
+
 const DIVISION_ORDER = [
   "Young Children",
   "Children",
@@ -48,11 +61,12 @@ const DIVISION_ORDER = [
 
 function buildFilterUrl(
   slug: string,
-  params: { division?: string; gender?: string; event?: string }
+  params: { division?: string; gender?: string; category?: string; event?: string }
 ) {
   const qs = new URLSearchParams();
   if (params.division) qs.set("division", params.division);
   if (params.gender) qs.set("gender", params.gender);
+  if (params.category) qs.set("category", params.category);
   if (params.event) qs.set("event", params.event);
   const str = qs.toString();
   return str ? `/competitions/${slug}?${str}` : `/competitions/${slug}`;
@@ -63,13 +77,19 @@ export default async function CompetitionScorecardPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ event?: string; gender?: string; division?: string }>;
+  searchParams: Promise<{
+    event?: string;
+    gender?: string;
+    division?: string;
+    category?: string;
+  }>;
 }) {
   const { slug } = await params;
-  const { event: eventSlug, gender, division } = await searchParams;
+  const { event: eventSlug, gender, division, category } = await searchParams;
   const comp = await getCompetitionDetail(slug, eventSlug, {
     gender: gender || undefined,
     division: division || undefined,
+    category: category || undefined,
   });
   if (!comp) notFound();
 
@@ -94,9 +114,18 @@ export default async function CompetitionScorecardPage({
       ["boys", "girls", "men", "women", "mixed"].indexOf(b)
   );
 
+  const availableCategories = CATEGORY_OPTIONS.filter((opt) =>
+    comp.events.some((e) => matchesEventCategory(e.name, opt.id))
+  );
+
   const filteredEvents = comp.events.filter((e) => {
     if (gender && e.gender !== gender) return false;
     if (division && normalizeDivisionBucket(e.division) !== division)
+      return false;
+    if (
+      category &&
+      !matchesEventCategory(e.name, category as EventCategoryFilter)
+    )
       return false;
     return true;
   });
@@ -283,70 +312,109 @@ export default async function CompetitionScorecardPage({
         </details>
       ) : null}
 
-      {/* Division / Age Group & Gender Filters */}
+      {/* Division / Age Group, Gender & Event Type Filters */}
       {comp.events.length > 0 ? (
-        <div className="mt-5 flex flex-col gap-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
-              {isNsg ? "Division:" : "Age Group:"}
-            </span>
-            <Link
-              href={buildFilterUrl(comp.slug, { gender })}
-              scroll={false}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                !division
-                  ? "bg-[var(--wp-color-ink)] text-white"
-                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
-              }`}
-            >
-              All
-            </Link>
-            {availableDivisions.map((d) => (
+        <div className="mt-5 space-y-3 rounded-[var(--wp-radius-lg)] border border-[var(--wp-color-veil)] bg-[var(--wp-color-card)] p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
+                {isNsg ? "Division:" : "Age Group:"}
+              </span>
               <Link
-                key={d}
-                href={buildFilterUrl(comp.slug, { division: d, gender })}
+                href={buildFilterUrl(comp.slug, { gender, category })}
                 scroll={false}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                  division === d
+                  !division
                     ? "bg-[var(--wp-color-ink)] text-white"
                     : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
                 }`}
               >
-                {d}
+                All
               </Link>
-            ))}
-          </div>
+              {availableDivisions.map((d) => (
+                <Link
+                  key={d}
+                  href={buildFilterUrl(comp.slug, { division: d, gender, category })}
+                  scroll={false}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    division === d
+                      ? "bg-[var(--wp-color-ink)] text-white"
+                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                  }`}
+                >
+                  {d}
+                </Link>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
-              Gender:
-            </span>
-            <Link
-              href={buildFilterUrl(comp.slug, { division })}
-              scroll={false}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                !gender
-                  ? "bg-[var(--wp-color-vermilion)] text-white"
-                  : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
-              }`}
-            >
-              All
-            </Link>
-            {availableGenders.map((g) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
+                Gender:
+              </span>
               <Link
-                key={g}
-                href={buildFilterUrl(comp.slug, { division, gender: g })}
+                href={buildFilterUrl(comp.slug, { division, category })}
                 scroll={false}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                  gender === g
+                  !gender
                     ? "bg-[var(--wp-color-vermilion)] text-white"
                     : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
                 }`}
               >
-                {GENDER_LABELS[g] ?? g}
+                All
               </Link>
-            ))}
+              {availableGenders.map((g) => (
+                <Link
+                  key={g}
+                  href={buildFilterUrl(comp.slug, { division, gender: g, category })}
+                  scroll={false}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    gender === g
+                      ? "bg-[var(--wp-color-vermilion)] text-white"
+                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                  }`}
+                >
+                  {GENDER_LABELS[g] ?? g}
+                </Link>
+              ))}
+            </div>
           </div>
+
+          {availableCategories.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--wp-color-veil)] pt-3">
+              <span className="mr-1 text-xs font-semibold text-[var(--wp-color-slate)]">
+                Event Type:
+              </span>
+              <Link
+                href={buildFilterUrl(comp.slug, { division, gender })}
+                scroll={false}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  !category
+                    ? "bg-[var(--wp-color-jade)] text-white"
+                    : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                }`}
+              >
+                All
+              </Link>
+              {availableCategories.map((opt) => (
+                <Link
+                  key={opt.id}
+                  href={buildFilterUrl(comp.slug, {
+                    division,
+                    gender,
+                    category: opt.id,
+                  })}
+                  scroll={false}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    category === opt.id
+                      ? "bg-[var(--wp-color-jade)] text-white"
+                      : "border border-[var(--wp-color-veil)] bg-[var(--wp-color-canvas)] text-[var(--wp-color-slate)] hover:text-[var(--wp-color-ink)]"
+                  }`}
+                >
+                  {opt.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -381,6 +449,7 @@ export default async function CompetitionScorecardPage({
                   href={buildFilterUrl(comp.slug, {
                     division,
                     gender,
+                    category,
                     event: e.slug,
                   })}
                   scroll={false}
